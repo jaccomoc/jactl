@@ -38,6 +38,8 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class RuntimeUtils {
@@ -3010,6 +3012,30 @@ public class RuntimeUtils {
     catch (Throwable e) {
       throw new RuntimeError("Error invoking closure/function", source, offset, e);
     }
+  }
+  
+  private static final Pattern classCastPattern = Pattern.compile("(class )?([^\\s]+) cannot be cast to (class )?([^\\s]+)");
+  
+  public static final MethodRef CLASS_CAST_EXCEPTION_ERROR = Utils.getMethod(RuntimeUtils.class, "classCastException", ClassCastException.class, String.class, int.class);
+  public static RuntimeError classCastException(ClassCastException cce, String source, int offset) {
+    // Convert class names to more readable forms
+    // NOTE: relies on format of message in ClassCastException. If message does not match expected form it will
+    // use message as is.
+    String msg = cce.getMessage();
+    if (msg == null) {
+      throw new RuntimeError("Class cast exception", source, offset, cce);
+    }
+    Matcher m = classCastPattern.matcher(msg); 
+    if (m.find()) {
+      String fromClassName = m.group(2);
+      String toClassName   = m.group(4);
+      Class  fromClass     = RuntimeState.getState().getContext().getClass(fromClassName.replace('.', '/'));
+      fromClassName = fromClass == null ? fromClassName : className(fromClass);
+      Class toClass = RuntimeState.getState().getContext().getClass(toClassName.replace('.', '/'));
+      toClassName = toClass == null ? toClassName : className(toClass);
+      return new RuntimeError(fromClassName + " cannot be cast to " + toClassName, source, offset);
+    }
+    return new RuntimeError(cce.getMessage(), source, offset);
   }
 
   public static final MethodRef LIST_TO_OBJECT_ARRAY_METHOD = Utils.getMethod(RuntimeUtils.class, "listToObjectArray", Object.class);

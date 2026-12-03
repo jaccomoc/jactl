@@ -1502,6 +1502,14 @@ public class ClassTests extends BaseTest {
     test("class X { static def f() {'X.f'} }; class Y extends X { static def g() { def X = 3; f() } }; Y.g()", "X.f");
     test("class X { static def f(i = 1) {\"X.f($i)\"} }; class Y extends X { static def f(i = 2) { i == 2 ? f(3) : \"Y.f($i)\" } }; Y.f()", "Y.f(3)");
     test("class X { static def f() {'X.f'} }; class Y extends X { static def f() {'Y.f'}; static def g() { f() } }; Y.g()", "Y.f");
+    testError("class X{}; class Y extends X{}; Y y = new X()", "cannot cast");
+    testError("class X{}; class Y extends X{}; Y y; y = new X()", "cannot cast");
+    testError("class X{}; class Y extends X{}; def f(Y y){ y }; f(new X())", "cannot cast");
+    testError("class X{}; class Y extends X{}; Y f(){ new X() }; f()", "not compatible");
+    testError("class X{}; class Y extends X{}; Y y; X x = new X(); y = x", "cannot cast");
+    testError("class X{}; class Y extends X{}; Y y; X x = new X(); y = (Y)x", "X cannot be cast to Y");
+    testError("class X{}; class Y extends X{}; Y y; def x = new X(); y = x", "X cannot be cast to Y");
+    testError("class X{}; class Y extends X{}; Y y; def x = new X(); y = (Y)x", "X cannot be cast to Y");
   }
   
   @Test public void superMethods() {

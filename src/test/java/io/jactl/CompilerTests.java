@@ -1248,7 +1248,7 @@ class CompilerTests extends BaseTest {
     test("def x = 9223372036854775806L; def y = 9223372036854775807L; x %% y", 9223372036854775806L);
     test("def x = 9223372036854775806L; def y = 9223372036854775807L; x % y", 9223372036854775806L);
   }
-
+  
   @Test public void doubleValues() {
     test("0D/0D == 0D/0D", false);
     test("0D/0D != 0D/0D", true);

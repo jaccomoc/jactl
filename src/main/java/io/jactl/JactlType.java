@@ -1063,7 +1063,8 @@ public class JactlType extends JactlUserDataHolder {
   }
 
   public String getPackagedName() {
-    if (getClassDescriptor() == null) {
+    ClassDescriptor descriptor = getClassDescriptor();
+    if (descriptor == null) {
       if (javaClass != null && JactlObject.class.isAssignableFrom(javaClass)) {
         try {
           return (String) javaClass.getDeclaredField(Utils.JACTL_PRETTY_NAME_FIELD).get(null);
@@ -1074,7 +1075,7 @@ public class JactlType extends JactlUserDataHolder {
       }
       return internalName;
     }
-    return classDescriptor.getPrettyName();
+    return descriptor.getPrettyName();
   }
 
   public List<Expr> getClassNameExprs() {

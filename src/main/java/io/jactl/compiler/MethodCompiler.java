@@ -3317,13 +3317,13 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                          if (method == null) {
                            // Object cannot be constructed from a Map of fields
                            _loadLocal(temp);
-                           _throwWithClassName(" cannot be cast to " + varType, runtimeLocation);
+                           _throwWithClassName(" cannot be cast to " + varType.getPackagedName(), runtimeLocation);
                          }
                          else {
                            _loadLocal(temp);
                            mv.visitInsn(DUP);
                            mv.visitTypeInsn(INSTANCEOF, Type.getInternalName(Map.class));
-                           _throwIfFalseWithClassName(" cannot be cast to " + varType, runtimeLocation);
+                           _throwIfFalseWithClassName(" cannot be cast to " + varType.getPackagedName(), runtimeLocation);
                            mv.visitInsn(POP);
                          }
                        }
@@ -4359,16 +4359,9 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     tryCatch(ClassCastException.class, false,
              () -> convertOrCastTo(type, expr, couldBeNull, true, location),
              () -> {
-               int causeSlot = stack.allocateSlot(ANY);
-               storeLocal(causeSlot);
-               mv.visitTypeInsn(NEW, "io/jactl/runtime/RuntimeError");
-               mv.visitInsn(DUP);
-               loadLocal(causeSlot);
-               invokeMethod(THROWABLE_GET_MESSAGE_METHOD);
                loadLocation(expr.location);
-               mv.visitMethodInsn(INVOKESPECIAL, "io/jactl/runtime/RuntimeError", "<init>", "(Ljava/lang/String;Ljava/lang/String;I)V", false);
+               invokeMethod(RuntimeUtils.CLASS_CAST_EXCEPTION_ERROR);
                mv.visitInsn(ATHROW);
-               stack.freeSlot(causeSlot);
              });
     return null;
   }
