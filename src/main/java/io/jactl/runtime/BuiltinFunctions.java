@@ -847,9 +847,9 @@ public class BuiltinFunctions {
 
   // = className
 
-  public static String objectClassName(Object obj) { return RuntimeUtils.className(obj); }
+  public static String objectClassName(Object obj) { return RuntimeUtils.classNameOf(obj); }
   public static void objectClassNameInline(MethodVisitor mv) {
-    mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", "className", "(Ljava/lang/Object;)Ljava/lang/String;", false);
+    mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", RuntimeUtils.CLASS_NAME_OF, "(Ljava/lang/Object;)Ljava/lang/String;", false);
   }
 
   // = remove
@@ -1707,7 +1707,7 @@ public class BuiltinFunctions {
           catch (Throwable t)        { throw new RuntimeError("Unexpected error", source, offset, t); }
         }
         if (!(comparison instanceof Integer)) {
-          throw new RuntimeError("Comparator for sort must return integer value not " + RuntimeUtils.className(comparison), source, offset);
+          throw new RuntimeError("Comparator for sort must return integer value not " + RuntimeUtils.classNameOf(comparison), source, offset);
         }
         if ((int) comparison <= 0) {
           elem = elem1;

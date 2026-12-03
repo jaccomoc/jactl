@@ -77,7 +77,7 @@ public class TransposeIterator extends JactlIterator {
       i++;
       JactlIterator iter = RuntimeUtils.createCollectionIteratorOrNull(input);
       if (iter == null) {
-        throw new RuntimeError(Utils.nth(i) + " input to transpose() is invalid. Must be List/array (type is " + RuntimeUtils.className(input) + ")", source, offset);
+        throw new RuntimeError(Utils.nth(i) + " input to transpose() is invalid. Must be List/array (type is " + RuntimeUtils.classNameOf(input) + ")", source, offset);
       }
       inputIters.add(iter);
     }

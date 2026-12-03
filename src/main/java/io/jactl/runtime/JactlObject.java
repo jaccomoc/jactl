@@ -38,4 +38,14 @@ public interface JactlObject extends Checkpointable {
   long[]      _$j$readJson(JsonDecoder decoder);
 
   int hashCode();
+
+  /**
+   * Used for dynamic assignment of maps to instance types where
+   * we don't allow instance initialisers with async code.
+   * @param source  source code
+   * @param offset  offset into source
+   * @param args    Object array with initialisation args (a single Map of field/value pairs)
+   * @return this
+   */
+  JactlObject _$j$initNoAsync(String source, int offset, Object[] args);
 }

@@ -1809,7 +1809,7 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
       return;
     }
     if (!fromType.isCastableTo(to) && !(toAndFrom && fromType.isAssignableFrom(to))) {
-      error("Cannot convert from " + fromType + " to " + to, location);
+      error("Cannot cast from " + fromType + " to " + to, location);
     }
     // Check casting from empty or multiple char string to a number. Single char is fine as we use single char
     // strings to represent a single character which then has a numeric value (the ASCII value).

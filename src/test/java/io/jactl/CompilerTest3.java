@@ -1097,9 +1097,9 @@ public class CompilerTest3 extends BaseTest {
     globals.put("index", null);
     testError("'abcdef'.substring(index)", "cannot convert null value to int");
     //test("eval('s.substring(n)', [s:'abcde',n:2]) == 'cde'", true);
-    test("def m = [s:'abcde',n:null]; def x = []; for (i=0; i<2; i++) { eval('s.substring(n)', m); x <<= m.'$error' =~ /cannot convert null value to int/i }; x", Utils.listOf(true, true));
-    test("def g = { int x -> x }; def x = []; for (int i = 0; i < 2; i++) { def m = [g:g, a:null]; eval('g(a)', m); x <<= m.'$error'.toString() =~ /Cannot convert null value to int/ }; x", Utils.listOf(true, true));
-    test("class X { def f(int x) { x } }; def x = []; for (int i = 0; i < 2; i++) { def m = [x:new X(), a:null]; eval('x.f(a)', m); x <<= m.'$error'.toString() =~ /Cannot convert null value to int/ }; x", Utils.listOf(true, true));
+    test("def m = [s:'abcde',n:null]; def x = []; for (i=0; i<2; i++) { eval('s.substring(n)', m); x <<= m.'$error' =~ /cannot cast null value to int/i }; x", Utils.listOf(true, true));
+    test("def g = { int x -> x }; def x = []; for (int i = 0; i < 2; i++) { def m = [g:g, a:null]; eval('g(a)', m); x <<= m.'$error'.toString() =~ /Cannot cast null value to int/ }; x", Utils.listOf(true, true));
+    test("class X { def f(int x) { x } }; def x = []; for (int i = 0; i < 2; i++) { def m = [x:new X(), a:null]; eval('x.f(a)', m); x <<= m.'$error'.toString() =~ /Cannot cast null value to int/ }; x", Utils.listOf(true, true));
   }
   
   @Test public void globalTypedVars() {

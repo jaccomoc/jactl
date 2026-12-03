@@ -241,7 +241,7 @@ public class Reducer implements Checkpointable {
 
   public static Object addNumbers(Object valueObj, Object elemObj, String source, int offset) {
     if (!(elemObj instanceof Number)) {
-      throw new RuntimeError("Non-numeric element in list (type is " + RuntimeUtils.className(elemObj) + ")", source, offset);
+      throw new RuntimeError("Non-numeric element in list (type is " + RuntimeUtils.classNameOf(elemObj) + ")", source, offset);
     }
     if (elemObj instanceof Byte) {
       elemObj = ((int)(byte)elemObj) & 0xff;
@@ -288,7 +288,7 @@ public class Reducer implements Checkpointable {
     if (object.getClass().isArray()) {
       return Array.getLength(object);
     }
-    throw new RuntimeError("Entries in source list must be lists for transpose(): encountered object of type " + RuntimeUtils.className(object), source, offset);
+    throw new RuntimeError("Entries in source list must be lists for transpose(): encountered object of type " + RuntimeUtils.classNameOf(object), source, offset);
   }
 
   private Object listGet(Object object, int idx) {

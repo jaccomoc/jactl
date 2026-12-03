@@ -706,7 +706,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
           pushType(expr.type);
         }
         else {
-          convertTo(expr.type, expr.initialiser, true, expr.initialiser.location);
+          castTo(expr.type, expr.initialiser, true, expr.initialiser.location);
         }
       }
       else {
@@ -796,7 +796,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       if (expr.isResultUsed) {
         dupVal();
       }
-      convertTo(expr.identifierExpr.type, expr.expr, true, expr.expr.location);
+      castTo(expr.identifierExpr.type, expr.expr, true, expr.operator);
       storeVar(expr.identifierExpr.varDecl);
     }
 
@@ -901,7 +901,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                    compile(expr.field);
                    box();
                    expect(3);
-                   storeValueParentField(expr.accessType, expr.field.location);
+                   storeValueParentField(expr.accessType, expr.field.location, expr.expr.location);
                    box();
                  },
                  () -> { popVal(2); loadNull(expr.type.boxed()); });
@@ -909,7 +909,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         else {
           compile(expr.field);
           box();
-          storeValueParentField(expr.accessType, expr.field.location);
+          storeValueParentField(expr.accessType, expr.field.location, expr.expr.location);
         }
         if (!expr.isResultUsed) {
           popVal();
@@ -2188,7 +2188,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   @Override public Void visitCast(Expr.Cast expr) {
     desiredType = expr.type;
     compile(expr.expr);
-    convertTo(expr.type, expr.expr, true, expr.location);
+    castTo(expr.type, expr.expr, true, expr.location);
     return null;
   }
 
@@ -3051,7 +3051,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   @Override public Void visitReturn(Expr.Return returnExpr) {
     desiredType = returnExpr.returnType;
     compile(returnExpr.expr);
-    convertTo(returnExpr.returnType, returnExpr.expr, true, returnExpr.expr.location);
+    castTo(returnExpr.returnType, returnExpr.expr, true, returnExpr.expr.location);
     emitReturn(returnExpr.returnType);
     popType();
     pushType(ANY);
@@ -3716,7 +3716,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     else
     if (!argExpr.type.isCastableTo(paramType)) {
       paramType = paramType.is(OBJECT_ARR) ? LIST : paramType;
-      error("Cannot convert argument of type " + argExpr.type + " to parameter type of " + paramType, location);
+      error("Cannot cast argument of type " + argExpr.type + " to parameter type of " + paramType, location);
     }
   }
 
@@ -4356,7 +4356,21 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   }
 
   Void castTo(JactlType type, Expr expr, boolean couldBeNull, Location location) {
-    return convertOrCastTo(type, expr, couldBeNull, true, location);
+    tryCatch(ClassCastException.class, false,
+             () -> convertOrCastTo(type, expr, couldBeNull, true, location),
+             () -> {
+               int causeSlot = stack.allocateSlot(ANY);
+               storeLocal(causeSlot);
+               mv.visitTypeInsn(NEW, "io/jactl/runtime/RuntimeError");
+               mv.visitInsn(DUP);
+               loadLocal(causeSlot);
+               invokeMethod(THROWABLE_GET_MESSAGE_METHOD);
+               loadLocation(expr.location);
+               mv.visitMethodInsn(INVOKESPECIAL, "io/jactl/runtime/RuntimeError", "<init>", "(Ljava/lang/String;Ljava/lang/String;I)V", false);
+               mv.visitInsn(ATHROW);
+               stack.freeSlot(causeSlot);
+             });
+    return null;
   }
   
   Void convertOrCastTo(JactlType type, Expr expr, boolean couldBeNull, boolean castOnly, Location location) {
@@ -4399,7 +4413,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       case ITERATOR:   return null;  // noop
       case NUMBER:     return castToNumber(location);
       case INSTANCE:   return castToInstance(type, expr, castOnly, location);
-      case ARRAY:      return convertToArray(type, location);
+      case ARRAY:      return convertToArray(type, castOnly, location);
       default:         throw new IllegalStateException("Internal error: Unknown type " + type);
     }
   }
@@ -4410,13 +4424,8 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     if (peek.is(INSTANCE) && peek.getInternalName().equals(type.getInternalName())) {
       return null;
     }
-    if (peek.is(ANY, LIST, MAP)) {
-      if (castOnly) {
-        Utils.checkCast(mv, type);
-      }
-      else {
-        convertToInstance(type, expr, location, location);
-      }
+    if (peek.is(ANY, MAP)) {
+      convertToInstance(type, expr, location, location);
       return null;
     }
     if (peek.is(INSTANCE)) {
@@ -4692,7 +4701,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
 
   private Void castToMap(SourceLocation location) {
     if (peek().is(MAP)) { return null; }
-    if (peek().is(ANY)) {
+    if (peek().is(ANY,INSTANCE)) {
       expect(1);
       loadLocation(location);
       invokeMethod(RuntimeUtils.CAST_TO_MAP_METHOD);
@@ -4743,16 +4752,17 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     return null;
   }
 
-  private Void convertToArray(JactlType type, Location location) {
+  private Void convertToArray(JactlType type, boolean isCast, Location location) {
     if (peek().is(type)) {
       return null;
     }
     if (peek().is(ANY,LIST,ARRAY) || (peek().is(STRING) && type.getArrayElemType().is(BYTE))) {
       expect(1);
       loadConst(type);
+      loadConst(isCast);
       loadConst(!insideTryCatchNullError());
       loadLocation(location);
-      invokeMethod(RuntimeUtils.CAST_TO_ARRAY_METHOD);
+      invokeMethod(RuntimeUtils.CONVERT_TO_ARRAY_METHOD);
       checkCast(type);
       return null;
     }
@@ -5125,7 +5135,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   private void _throwIfFalseWithClassName(String msg, SourceLocation location) {
     Label isTrue = new Label();
     mv.visitJumpInsn(IFNE, isTrue);
-    mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", "className", "(Ljava/lang/Object;)Ljava/lang/String;", false);
+    mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", RuntimeUtils.CLASS_NAME_OF, "(Ljava/lang/Object;)Ljava/lang/String;", false);
     _loadConst(msg);
     mv.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "concat", "(Ljava/lang/String;)Ljava/lang/String;", false);
     int temp = stack.allocateSlot(STRING);
@@ -5145,7 +5155,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
    * Expect value stack: ...,value
    */
   void _throwWithClassName(String msg, SourceLocation location) {
-    mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", "className", "(Ljava/lang/Object;)Ljava/lang/String;", false);
+    mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", RuntimeUtils.CLASS_NAME_OF, "(Ljava/lang/Object;)Ljava/lang/String;", false);
     _loadConst(msg);
     mv.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "concat", "(Ljava/lang/String;)Ljava/lang/String;", false);
     int temp = stack.allocateSlot(STRING);
@@ -5540,7 +5550,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                            Expr.VarDecl paramDecl = funDecl.parameters.get(i).declExpr;
                            desiredType = paramDecl.type;
                            compile(arg);
-                           convertTo(paramDecl.type, arg, !arg.type.isPrimitive(), arg.location);
+                           castTo(paramDecl.type, arg, !arg.type.isPrimitive(), arg.location);
                            if (paramDecl.isPassedAsHeapLocal) {
                              box();
                              newInstance(HEAPLOCAL);
@@ -6682,17 +6692,18 @@ NOT_NEGATIVE: mv.visitLabel(NOT_NEGATIVE);
   /**
    * Expect to have on stack: ..., value, parent, field
    */
-  private void storeValueParentField(Token accessOperator, Token location) {
+  private void storeValueParentField(Token accessOperator, Token fieldLocation, Token valueLocation) {
     expect(3);
     if (peek2().is(MAP)) {
       loadConst(!insideTryCatchNullError());
-      loadLocation(location);
+      loadLocation(fieldLocation);
       invokeMethod(RuntimeUtils.STORE_MAP_FIELD_METHOD);
     }
     else {
       loadConst(accessOperator.is(DOT, QUESTION_DOT));
       loadConst(!insideTryCatchNullError());
-      loadLocation(location);
+      loadLocation(fieldLocation);
+      loadLocation(valueLocation);
       invokeMethod(RuntimeUtils.STORE_VALUE_PARENT_FIELD_METHOD);
     }
   }

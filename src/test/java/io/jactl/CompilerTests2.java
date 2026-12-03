@@ -620,8 +620,8 @@ public class CompilerTests2 extends BaseTest {
     test("def it = 'ab\\ncd'; /b\\$.c/smr", false);
     test("def it = 'ab\\ncd'; /b.c/smr", true);
 
-    testError("1 =~ /abc/", "cannot convert");
-    testError("def x = 1; x =~ /abc/", "cannot convert");
+    testError("1 =~ /abc/", "cannot cast");
+    testError("def x = 1; x =~ /abc/", "cannot cast");
     test("'abc' =~ /\\\\/", false);
     test("'ab\\\\c' =~ /\\\\/", true);
     test("'ab\\\\c' =~ s/\\\\/x/gr", "abxc");
@@ -749,7 +749,7 @@ public class CompilerTests2 extends BaseTest {
     test("def it = 'abaac'; s//a/g", "aaabaaaaaca");
     test("def it = 'abaac'; s//a/g; it", "aaabaaaaaca");
     testError("1 =~ s/abc/xyz/", "invalid lvalue");
-    testError("def x = 1; x =~ s/abc/xyz/", "cannot convert");
+    testError("def x = 1; x =~ s/abc/xyz/", "cannot cast");
     testError("'a123c' =~ /(\\d+)/; $1 =~ s/123/abc/; $1", "invalid lvalue");
     test("def it = '123456'; s/([0-9])/${ $1 * $1 }/rng", "149162536");
     test("def it = 'a1b2c3def4g56'; s/([0-9])/${ $1 * $1 }/rng", "a1b4c9def16g2536");
@@ -1987,8 +1987,8 @@ public class CompilerTests2 extends BaseTest {
     test("(int)(byte)1L", 1);
     test("(int)1L", 1);
     test("(int)1L instanceof int", true);
-    testError("(String)1", "cannot convert");
-    testError("def x = 1; (String)x", "cannot convert");
+    testError("(String)1", "cannot cast");
+    testError("def x = 1; (String)x", "cannot cast");
     test("(String)null", null);
     test("(Map)null", null);
     test("(List)null", null);
@@ -1996,9 +1996,9 @@ public class CompilerTests2 extends BaseTest {
     test("def x = null; (Map)x", null);
     test("def x = null; (List)x", null);
     test("def x = null; (Decimal)x", null);
-    testError("(int)null", "cannot convert null");
-    testError("(long)null", "cannot convert null");
-    testError("(double)null", "cannot convert null");
+    testError("(int)null", "cannot cast null");
+    testError("(long)null", "cannot cast null");
+    testError("(double)null", "cannot cast null");
     testError("def x; (int)x", "cannot convert null");
     testError("def x; (long)x", "cannot convert null");
     testError("def x; (double)x", "cannot convert null");
@@ -2018,29 +2018,29 @@ public class CompilerTests2 extends BaseTest {
     testError("def x = ''; (byte)x", "empty string cannot be cast");
     testError("def x = ''; (int)x", "empty string cannot be cast");
 
-    testError("(Map)1", "cannot convert from int to map");
-    testError("(List)1", "cannot convert from int to list");
-    testError("int x = 1; (Map)x", "cannot convert from");
-    testError("int x = 1; (List)x", "cannot convert from");
+    testError("(Map)1", "cannot cast from int to map");
+    testError("(List)1", "cannot cast from int to list");
+    testError("int x = 1; (Map)x", "cannot cast from");
+    testError("int x = 1; (List)x", "cannot cast from");
     testError("def x = 1; (Map)x", "cannot be cast");
     testError("def x = 1; (List)x", "cannot be cast");
     testError("def x = { it }; (Map)x", "cannot be cast");
     testError("def x = { it }; (List)x", "cannot be cast");
-    testError("def x(){ 1 }; (Map)x", "cannot convert from");
-    testError("def x(){ 1 }; (List)x", "cannot convert from");
+    testError("def x(){ 1 }; (Map)x", "cannot cast from");
+    testError("def x(){ 1 }; (List)x", "cannot cast from");
     testError("def x = { it }; (byte)x", "cannot be cast");
     testError("def x = { it }; (int)x", "cannot be cast");
     testError("def x = { it }; (long)x", "cannot be cast");
     testError("def x = { it }; (double)x", "cannot be cast");
     testError("def x = { it }; (Decimal)x", "cannot be cast");
-    testError("def x = { it }; (String)x", "cannot convert");
+    testError("def x = { it }; (String)x", "cannot cast");
     test("def x = { it }; ('' + x) =~ /Function@\\d+/", true);
-    testError("def x(){ 1 }; (int)x", "cannot convert from");
-    testError("def x(){ 1 }; (long)x", "cannot convert from");
-    testError("def x(){ 1 }; (double)x", "cannot convert from");
-    testError("def x(){ 1 }; (Decimal)x", "cannot convert from");
+    testError("def x(){ 1 }; (int)x", "cannot cast from");
+    testError("def x(){ 1 }; (long)x", "cannot cast from");
+    testError("def x(){ 1 }; (double)x", "cannot cast from");
+    testError("def x(){ 1 }; (Decimal)x", "cannot cast from");
 
-    testError("def x(){ 1 }; (String)x", "cannot convert from");
+    testError("def x(){ 1 }; (String)x", "cannot cast from");
 
     test("(byte)1", (byte)1);
     test("(int)1", 1);
@@ -2087,7 +2087,7 @@ public class CompilerTests2 extends BaseTest {
   @Test public void asType() {
     testError("true as byte", "cannot coerce");
     testError("true as int", "cannot coerce");
-    testError("(int)true", "cannot convert");
+    testError("(int)true", "cannot cast");
     test("(byte)1 as int", 1);
     test("(byte)1 as long", 1L);
     test("(byte)1 as double", 1D);
@@ -2627,11 +2627,11 @@ public class CompilerTests2 extends BaseTest {
     test("def f(x) { def g(x) { x * x }; g(x) }; f(3)", 9);
     test("def f(x) { def g(x) { x * x }; g(x) }; def g(x) { f(x) }; g(3)", 9);
     test("def f(x) { def g(x) { def f(x) {x+x}; f(x) }; g(x) * g(x) }; f(3)", 36);
-    testError("def f(String x) { x + x }; f(1)", "cannot convert");
+    testError("def f(String x) { x + x }; f(1)", "cannot cast");
     test("def f(def x) { '' + x + x }; f(1)", "11");
-    testError("def f(String x) { x }; f([1,2,3])", "cannot convert");
+    testError("def f(String x) { x }; f([1,2,3])", "cannot cast");
     test("def f(def x) { '' + x }; f([1,2,3])", "[1, 2, 3]");
-    testError("def f(String x) { x }; f([a:1,b:2])", "cannot convert");
+    testError("def f(String x) { x }; f([a:1,b:2])", "cannot cast");
     test("def f(def x) { '' + x }; f([a:1,b:2])", "[a:1, b:2]");
 
     testError("null()", "null value for function");
@@ -2673,7 +2673,7 @@ public class CompilerTests2 extends BaseTest {
     test("def x = [:]; int f(x){x*x}; x.a = f; (x.a)(2)", 4);
     test("def x = [:]; int f(x){x*x}; x.a = f; x.a(2)", 4);
     testError("def f(int x) { x*x }; def g = f; g('abc')", "cannot be cast");
-    testError("def f(String x) { x + x }; def g = f; g(1)", "cannot convert");
+    testError("def f(String x) { x + x }; def g = f; g(1)", "cannot cast");
     test("def x = [1,2,3]; def f = x.map; f{it+it}", Utils.listOf(2,4,6));
     test("def x = [1,2,3]; def f = x.map; x = [4,5]; f{it+it}", Utils.listOf(2,4,6));
     test("def f(x){x*x}; def m = [g:f, '1':f, true:f, false:f, null:f]; m.g(2) + m.1(3) + m.true(4) + m.false(5) + m.null(6)", 4+9+16+25+36);
@@ -2750,8 +2750,8 @@ public class CompilerTests2 extends BaseTest {
     test("def f(){3}; def g = f; g([])", 3);
     testError("def f(){3}; f([4])", "too many arguments");
     testError("def f(){3}; def g = f; g([4])", "too many arguments");
-    testError("def f(int x){x}; f([3])", "cannot convert");
-    testError("def f = { int x -> x}; f([3])", "cannot convert");
+    testError("def f(int x){x}; f([3])", "cannot cast");
+    testError("def f = { int x -> x}; f([3])", "cannot cast");
     testError("def f(int x){x}; def g = f; g([3])", "cannot be cast");
     testError("def f(int x){x}; def a = [3]; f(a)", "cannot be cast");
     testError("def f(int x, int y=0){x+y}; def a = [3]; f(a)", "cannot be cast");
@@ -2779,7 +2779,7 @@ public class CompilerTests2 extends BaseTest {
     test("def f(List x, int y = 4) { x + y }; def a = [[1,2],3]; def g = f; g(a)", Utils.listOf(Utils.listOf(1,2),3,4));
     test("def f(int x, int y) { x + y }; f([1,2])", 3);
     test("def f(int x, int y) { x + y }; def g = f; g([1,2])", 3);
-    testError("def f = {int x, int y = 4 -> x + y }; f([1,2])", "cannot convert");
+    testError("def f = {int x, int y = 4 -> x + y }; f([1,2])", "cannot cast");
     test("def f = {int x, int y -> x + y }; f([1,2])", 3);
     test("def f = {int x, int y -> x + y }; def g = f; g([1,2])", 3);
     testError("def f = {int x, int y = 4 -> x + y }; def a = [1,2]; f(a)", "cannot be cast to int");
@@ -2806,7 +2806,7 @@ public class CompilerTests2 extends BaseTest {
     test("def a = [1,2,3]; def f(x,y=7,z=8) { x + y + z }; f(a)", Utils.listOf(1,2,3,7,8));
     test("def f(String x, int y) { x + y }; def a = ['x',2]; f(a)", "x2");
     test("def f = {String x, int y -> x + y }; def a = ['x',2]; f(a)", "x2");
-    testError("def f = {String x, int y -> x + y }; def a = [2,'x']; f(a)", "cannot convert object of type int to string");
+    testError("def f = {String x, int y -> x + y }; def a = [2,'x']; f(a)", "cannot cast object of type int to string");
     test("def f(x,y,z) { x + y + z }; f(1,2,3) + f([1,2,3])", 12);
     test("def f = { x,y,z -> x + y + z }; f(1,2,3) + f([1,2,3])", 12);
     test("def f = { x,y,z -> x + y + z }; def a = [1,2,3]; f(1,2,3) + f(a)", 12);
@@ -2833,7 +2833,7 @@ public class CompilerTests2 extends BaseTest {
     test("def f(int x, int y) { x*y }; f(x:2,y:3)", 6);
     test("def f(int x, int y=3) { x*y }; f(x:2)", 6);
     test("def f(Map x, int y=3) { x.y = y; x }; f([x:2])", Utils.mapOf("x",2,"y",3));
-    testError("def f(Map x, int y=3) { x.y = y; x }; f(x:2)", "cannot convert argument of type int to parameter type of Map");
+    testError("def f(Map x, int y=3) { x.y = y; x }; f(x:2)", "cannot cast argument of type int to parameter type of Map");
     test("def f(def x, int y=3) { x.y = y; x }; f([x:2])", Utils.mapOf("x",2,"y",3));
     testError("def f(def x, int y=3) { x.y = y; x }; f(x:2)", "invalid object type");
     test("def f(Map x, int y=3) { x.y = y; x }; f([x:2,y:4])", Utils.mapOf("x",2,"y",3));
@@ -2853,7 +2853,7 @@ public class CompilerTests2 extends BaseTest {
     testError("def f = { x,y,z -> x + y + z}; def a = [x:2,y:3]; f(a)", "missing mandatory arguments");
     testError("def f = { x,y,z -> x + y + z}; def a = [y:3]; f(a)", "missing mandatory arguments");
     testError("sleep(x:1,y:2)", "no such parameters");
-    testError("sleep([x:1,y:2])", "cannot convert argument of type map");
+    testError("sleep([x:1,y:2])", "cannot cast argument of type map");
     testError("def a = [x:{it*it}]; [1,2,3].map(a)", "cannot be cast to function");
     testError("def f(a, b, c) { c(a+b) }; f(a:2,b:3) { it*it }", "missing mandatory argument: c");
     test("def f(a = '',b = 2) {a+b}; f('',null)", "null");
@@ -2933,7 +2933,7 @@ public class CompilerTests2 extends BaseTest {
     test("def f = { int x=3, long y=9 -> x * y }; f()", 27L);
     test("def f = { int x=3, long y=9 -> x * y }; f(2,3)", 6L);
     test("var f = { int x=3, long y=9 -> x * y * 1.0 }; f(2,3)", "#6.0");
-    testError("var f = { x -> x*x }; f = 3", "cannot convert from int to function");
+    testError("var f = { x -> x*x }; f = 3", "cannot cast from int to function");
     test("def f = { x -> def g(x) { x*x }; g(x) }; f(3)", 9);
     test("def f = { def g(x) { x*x } }; f()(3)", 9);
     test("def f = { def g = { 3 } }; f()()", 3);
@@ -2952,7 +2952,7 @@ public class CompilerTests2 extends BaseTest {
     test("def f = { x, y=1, z='abc' -> x + y + z }; f('z')", "z1abc");
     test("def f = { x, var y=1, var z='abc' -> x + y + z }; f('z')", "z1abc");
     test("def f = { String x, int y=1, var z='abc' -> x + y + z }; f('z')", "z1abc");
-    testError("def f = { String x, int y=1, var z='abc' -> x + y + z }; f(123)", "cannot convert");
+    testError("def f = { String x, int y=1, var z='abc' -> x + y + z }; f(123)", "cannot cast");
     test("def f = { String x, int y=1, var z='abc' -> x + y + z }; f('123')", "1231abc");
     test("def f = { for(var i=0;i<10;i++); }; f()", null);
     test("def f; f = { it = 2 -> { it * it }(it) }; f()", 4);

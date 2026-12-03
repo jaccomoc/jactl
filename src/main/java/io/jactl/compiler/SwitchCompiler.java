@@ -123,7 +123,12 @@ public class SwitchCompiler {
                 Consumer<JactlType> loadValue = type -> {
                   mc.loadVar(expr.itVar);
                   if (type != null && !type.is(LIST)) {
-                    mc.castTo(type, expr.subject, false, expr.subject.location);
+                    if (type.is(INSTANCE)) {
+                      mc.checkCast(type);
+                    }
+                    else {
+                      mc.castTo(type, expr.subject, false, expr.subject.location);
+                    }
                   }
                 };
                 compileMatchCaseTest(mc, loadValue, MethodCompiler.couldBeNull(expr.subject), expr.subject.type, patternPair, expr.subject.location, endCheck);
@@ -219,7 +224,12 @@ public class SwitchCompiler {
       if (pattern instanceof Expr.VarDecl || (pattern instanceof Expr.Identifier && ((Expr.Identifier) pattern).firstTimeInPattern)) {
         loadValue.accept(patternType);
         Runnable compileVarDecl = () -> {
-          mc.castTo(patternType, pattern, true, pattern.location);
+          if (patternType.is(INSTANCE)) {
+            mc.checkCast(patternType);
+          }
+          else {
+            mc.castTo(patternType, pattern, true, pattern.location);
+          }
           mc.storeVar(pattern);
           mc.loadConst(true);   // Binding variable on its own always matches
         };

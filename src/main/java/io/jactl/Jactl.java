@@ -466,7 +466,7 @@ public class Jactl {
         try {
           Object globalsObj = Jactl.eval(globalsScript, globals, context);
           if (globalsObj != null && !(globalsObj instanceof Map)) {
-            error("Script '" + globalsScriptFile + "' for global variables returned non-map object of type: " + RuntimeUtils.className(globalsObj));
+            error("Script '" + globalsScriptFile + "' for global variables returned non-map object of type: " + RuntimeUtils.classNameOf(globalsObj));
           }
           globals.putAll((Map) globalsObj);
         }

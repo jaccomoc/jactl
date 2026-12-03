@@ -163,7 +163,7 @@ public class JactlScriptEngine extends AbstractScriptEngine implements Invocable
           handle = (JactlMethodHandle) value;
         }
         else {
-          throw new NoSuchElementException("Field " + name + " is not a method handle (is '" + RuntimeUtils.className(value) + "')");
+          throw new NoSuchElementException("Field " + name + " is not a method handle (is '" + RuntimeUtils.classNameOf(value) + "')");
         }
       }
       try {
@@ -185,7 +185,7 @@ public class JactlScriptEngine extends AbstractScriptEngine implements Invocable
         throw new ScriptException("Error invoking method '" + name + "': " + e);
       }
     }
-    throw new ScriptException("Target object is not a JactlObject (is '" + RuntimeUtils.className(thiz) + "')");
+    throw new ScriptException("Target object is not a JactlObject (is '" + RuntimeUtils.classNameOf(thiz) + "')");
   }
 
   @Override

@@ -178,7 +178,7 @@ public class Checkpointer {
       Class<?>                        objClass     = obj.getClass();
       BiConsumer<Checkpointer,Object> checkpointFn = context.getRegisteredClasses().getCheckpointer(objClass);
       if (checkpointFn == null) {
-        throw new RuntimeError("Cannot checkpoint: could not locate a registered checkpoint function for " + RuntimeUtils.className(obj), source, offset);
+        throw new RuntimeError("Cannot checkpoint: could not locate a registered checkpoint function for " + RuntimeUtils.classNameOf(obj), source, offset);
       }
       writeTypeEnum(INSTANCE.getType());
       writeObject(Type.getInternalName(context.getRegisteredClasses().getRegisteredClass(objClass)));

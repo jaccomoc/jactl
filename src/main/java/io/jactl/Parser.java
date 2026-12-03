@@ -902,13 +902,6 @@ public class Parser {
       type.typeDependsOn(initialiser);   // Once initialiser type is known the type will then be known
     }
 
-    // If we have an instance and initialiser is not "new X(...)" then convert to "initilaliser as X" to
-    // convert rhs into instance of X.
-    //   X x = [i:1,j:2]  ==> X x = [i:1,j:2] as X
-    if (type.is(INSTANCE) && initialiser != null && !initialiser.isNull() && !initialiser.isNewInstance()) {
-      initialiser = asExpr(type, initialiser);
-    }
-
     return createVarDecl(identifier, type, equalsToken, initialiser, inClassDecl, isConst, isFinal);
   }
 

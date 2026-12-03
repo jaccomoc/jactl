@@ -39,10 +39,10 @@ public class ListMapArrayTests extends BaseTest {
     test("[1,2,3][0]", 1);
     test("[1,2,3][3]", null);
     test("[1,[2,3,4],5][1]", Utils.listOf(2,3,4));
-    testError("String x = []", "cannot convert");
-    testError("String x = [1,2,3]", "cannot convert");
-    testError("def y = []; String x = y", "cannot convert");
-    testError("def y = [1,2,3]; String x = y", "cannot convert");
+    testError("String x = []", "cannot cast");
+    testError("String x = [1,2,3]", "cannot cast");
+    testError("def y = []; String x = y", "cannot cast");
+    testError("def y = [1,2,3]; String x = y", "cannot cast");
     test("'' + [1,2,3]", "[1, 2, 3]");
     test("'' + []", "[]");
     test("'' + [1,[2,3]]", "[1, [2, 3]]");
@@ -279,9 +279,9 @@ public class ListMapArrayTests extends BaseTest {
     test("[a:[b:2]]?.a?['b']", 2);
     test("[a:[b:2]]['a']['b']", 2);
     test("[a:[b:2]].c", null);
-    testError("String x = [a:1]", "cannot convert");
-    testError("String x = {a:1,b:2}", "cannot convert");
-    testError("String x = [:]", "cannot convert");
+    testError("String x = [a:1]", "cannot cast");
+    testError("String x = {a:1,b:2}", "cannot cast");
+    testError("String x = [:]", "cannot cast");
     test("String x = '' + [a:1]", "[a:1]");
     test("String x = '' + [a:1,b:2]", "[a:1, b:2]");
     test("String x = '' + {a:1,b:2}", "[a:1, b:2]");
@@ -306,9 +306,9 @@ public class ListMapArrayTests extends BaseTest {
     test("{a:{b:2}}?.a?['b']", 2);
     test("{a:{b:2}}['a']['b']", 2);
     test("{a:{b:2}}.c", null);
-    testError("String x = {a:1}", "cannot convert");
-    testError("String x = {a:1,b:2}", "cannot convert");
-    testError("String x = {:}", "cannot convert");
+    testError("String x = {a:1}", "cannot cast");
+    testError("String x = {a:1,b:2}", "cannot cast");
+    testError("String x = {:}", "cannot cast");
     test("String x = '' + {a:1}", "[a:1]");
     test("String x = '' + {a:1,b:2}", "[a:1, b:2]");
     test("String x = '' + {a:1,b:2}", "[a:1, b:2]");
@@ -412,9 +412,9 @@ public class ListMapArrayTests extends BaseTest {
   }
 
   @Test public void listMapVariables() {
-    testError("Map x = (byte)1", "cannot convert");
-    testError("Map x = 1", "cannot convert");
-    testError("List x = 1", "cannot convert");
+    testError("Map x = (byte)1", "cannot cast");
+    testError("Map x = 1", "cannot cast");
+    testError("List x = 1", "cannot cast");
     test("Map x = [a:1]; x.a", 1);
     test("Map x = [a:1]", Utils.mapOf("a", 1));
     test("Map x = [a:1]; 1", 1);
@@ -422,8 +422,8 @@ public class ListMapArrayTests extends BaseTest {
     testError("int x = 1; x.a", "invalid object type");
     testError("int x = 1; x[0]", "invalid object type");
     test("Map map = [:]; map[0]", null);
-    testError("Map map = [:]; map = 1", "cannot convert from int to map");
-    testError("List list = []; list = 1", "cannot convert from int to list");
+    testError("Map map = [:]; map = 1", "cannot cast from int to map");
+    testError("List list = []; list = 1", "cannot cast from int to list");
 
     test("var x = [a:1]; x.a", 1);
     test("var x = [a:1]", Utils.mapOf("a", 1));
@@ -432,8 +432,8 @@ public class ListMapArrayTests extends BaseTest {
     testError("var x = 1; x.a", "invalid object type");
     testError("var x = 1; x[0]", "invalid object type");
     test("var map = [:]; map[0]", null);
-    testError("var map = [:]; map = 1", "cannot convert");
-    testError("var list = []; list = 1", "cannot convert");
+    testError("var map = [:]; map = 1", "cannot cast");
+    testError("var list = []; list = 1", "cannot cast");
 
     test("def m = [a:1]", Utils.mapOf("a", 1));
     test("def m = [1]", Utils.listOf(1));
@@ -572,20 +572,20 @@ public class ListMapArrayTests extends BaseTest {
     testError("boolean[] a = new boolean[0]; double i = -1; a[i] = 1; a[0]", "array index out of bounds");
     testError("boolean[] a = new boolean[0]; Decimal i = 0; a[i] = 1; a[0]", "array index out of bounds");
     testError("boolean[] a = new boolean[0]; Decimal i = -1; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; def i = 0; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; def i = -1; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; a[0] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; a[-1] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; int i = 0; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; int i = -1; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; long i = 0; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; long i = -1; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; double i = 0; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; double i = -1; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; Decimal i = 0; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; Decimal i = -1; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; def i = 0; a[i] = 1; a[0]", "array index out of bounds");
-    testError("byte[] a = new int[0]; def i = -1; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; def i = 0; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; def i = -1; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; a[0] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; a[-1] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; int i = 0; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; int i = -1; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; long i = 0; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; long i = -1; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; double i = 0; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; double i = -1; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; Decimal i = 0; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; Decimal i = -1; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; def i = 0; a[i] = 1; a[0]", "array index out of bounds");
+    testError("byte[] a = new byte[0]; def i = -1; a[i] = 1; a[0]", "array index out of bounds");
     testError("int[] a = new int[0]; def i = 0; a[i] = 1; a[0]", "array index out of bounds");
     testError("int[] a = new int[0]; def i = -1; a[i] = 1; a[0]", "array index out of bounds");
     testError("int[] a = new int[0]; a[0] = 1; a[0]", "array index out of bounds");
@@ -722,8 +722,8 @@ public class ListMapArrayTests extends BaseTest {
     testError("int[] a = new int[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast to int");
     test("def a = new int[10]; def i = -1; def x = 'a'; a[i] = x; a[i]", 97);
     testError("def a = new int[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast");
-    testError("def a = new int[10][4]; int[] b = a", "cannot convert");
-    testError("int[][] a = new int[10][4]; int[] b = a", "cannot convert");
+    testError("def a = new int[10][4]; int[] b = a", "cannot be cast");
+    testError("int[][] a = new int[10][4]; int[] b = a", "cannot cast");
     test("var a = new int[10]; a[0] = 3; a[0]", 3);
     test("var a = new int[10]; a[-1] = 3; a[-1]", 3);
     test("var a = new int[10]; def i = 0; a[i] = 3; a[i]", 3);
@@ -735,34 +735,36 @@ public class ListMapArrayTests extends BaseTest {
     test("int[] f() { [1,2,3] }; f() instanceof int[] and f().sum() == 6", true);
     test("([1,-2,3] as int[]).toString()", "[1, -2, 3]");
     test("([[1],[-2],[3]] as int[][]).toString()", "[[1], [-2], [3]]");
+    testError("int[] i = new int[3]; def x = (long[])i; x[0] = 3; x[0]", "cannot cast");
+    testError("int[] i = new int[3]; def x = (Object[])i; x[0] = 3; x[0]", "cannot cast");
   }
 
   @Test public void storingArrayElemWrongType() {
-    testError("int[] a = new int[1]; a[0] = true; a[0]", "cannot convert");
+    testError("int[] a = new int[1]; a[0] = true; a[0]", "cannot cast");
     testError("int[] a = new int[1]; def x = true; a[0] = x; a[0]", "cannot be cast");
     testError("def a = new int[1]; def x = true; a[0] = x; a[0]", "cannot be cast");
     testError("int[] a = new int[1]; a[0] = 'aaa'; a[0]", "cannot be cast");
-    testError("long[] a = new long[1]; a[0] = true; a[0]", "cannot convert");
-    testError("byte[] a = new byte[1]; a[0] = true; a[0]", "cannot convert");
-    testError("int[] a = new int[1]; boolean b = true; a[0] = b; a[0]", "cannot convert");
-    testError("int[] a = new int[1]; a[0] = 1 > 0; a[0]", "cannot convert");
-    testError("class X { int i }; X x = new X(0); x.i = true; x.i", "cannot convert");
-    testError("class X { long i }; X x = new X(0); x.i = true; x.i", "cannot convert");
-    testError("class X { byte i }; X x = new X(0); x.i = true; x.i", "cannot convert");
-    testError("class X { int i }; X x = new X(5); boolean b = false; x.i = b; x.i", "cannot convert");
-    testError("class X { int i }; X x = new X(0); x['i'] = true; x.i", "cannot convert");
-    testError("def f(int i = true) { i }; f()", "cannot convert");
-    testError("def f(long i = false) { i }; f()", "cannot convert");
-    testError("int x = true; x", "cannot convert from boolean to int");
-    testError("int i = 0; i = true; i", "cannot convert from boolean to int");
-    testError("long x = 0L; x = true; x", "cannot convert from boolean to long");
-    testError("double[] a = new double[1]; a[0] = true; a", "cannot convert");
-    testError("Decimal[] a = new Decimal[1]; a[0] = true; a", "cannot convert");
-    testError("class X { double i }; X x = new X(0); x.i = true; x", "cannot convert");
-    testError("class X { int i }; X x = new X(true); x", "cannot convert argument of type boolean");
-    testError("class X { int i }; X x = new X(i:true); x", "cannot convert argument of type boolean");
-    testError("class X { int i = true }; new X()", "cannot convert from boolean to int");
-    testError("def f(int i) { i }; f(true)", "cannot convert argument of type boolean");
+    testError("long[] a = new long[1]; a[0] = true; a[0]", "cannot cast");
+    testError("byte[] a = new byte[1]; a[0] = true; a[0]", "cannot cast");
+    testError("int[] a = new int[1]; boolean b = true; a[0] = b; a[0]", "cannot cast");
+    testError("int[] a = new int[1]; a[0] = 1 > 0; a[0]", "cannot cast");
+    testError("class X { int i }; X x = new X(0); x.i = true; x.i", "cannot cast");
+    testError("class X { long i }; X x = new X(0); x.i = true; x.i", "cannot cast");
+    testError("class X { byte i }; X x = new X(0); x.i = true; x.i", "cannot cast");
+    testError("class X { int i }; X x = new X(5); boolean b = false; x.i = b; x.i", "cannot cast");
+    testError("class X { int i }; X x = new X(0); x['i'] = true; x.i", "cannot cast");
+    testError("def f(int i = true) { i }; f()", "cannot cast");
+    testError("def f(long i = false) { i }; f()", "cannot cast");
+    testError("int x = true; x", "cannot cast from boolean to int");
+    testError("int i = 0; i = true; i", "cannot cast from boolean to int");
+    testError("long x = 0L; x = true; x", "cannot cast from boolean to long");
+    testError("double[] a = new double[1]; a[0] = true; a", "cannot cast");
+    testError("Decimal[] a = new Decimal[1]; a[0] = true; a", "cannot cast");
+    testError("class X { double i }; X x = new X(0); x.i = true; x", "cannot cast");
+    testError("class X { int i }; X x = new X(true); x", "cannot cast argument of type boolean");
+    testError("class X { int i }; X x = new X(i:true); x", "cannot cast argument of type boolean");
+    testError("class X { int i = true }; new X()", "cannot cast from boolean to int");
+    testError("def f(int i) { i }; f(true)", "cannot cast argument of type boolean");
     testError("int f() { true }; f()", "not compatible");
     testError("def b = true; int x = b; x", "cannot be cast to int");
     testError("def a = new int[1]; a[0] = true; a", "cannot be cast to int");
@@ -770,7 +772,7 @@ public class ListMapArrayTests extends BaseTest {
     testError("class X { int i }; def x = new X(0); x.i = true; x", "cannot be cast to int");
     testError("class X { int i }; X x = [i:true]; x", "cannot be cast to int");
     testError("int[] a = new int[1]; a[0] ?= true; a", "cannot be cast to int");
-    testError("int[] a = [true]; a", "cannot convert boolean to int");
+    testError("int[] a = [true]; a", "cannot be cast");
     test("int[] a = new int[1]; a[0] = 1; a[0]", 1);
     test("class X { int i }; X x = new X(0); x.i = 2; x.i", 2);
     test("def f(int i = 3) { i }; f()", 3);
@@ -847,9 +849,9 @@ public class ListMapArrayTests extends BaseTest {
     test("def x = 3.2D; def a = new int[10][4]; def i = -1; a[i][i] = x; a[i][i]", 3);
     testError("int[][] a = new int[]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
     testError("int[][] a = new int[][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
-    testError("int[][] a = new int[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
+    testError("int[][] a = new int[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
     testError("int[][][] a = new int[10][][4]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "unexpected token");
-    testError("int[][] a = new int[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
+    testError("int[][] a = new int[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
     testError("int[][] a = new int[10][]; def i = -1; def x = 'abc'; a[i] = new int[4]; a[i][0] = x; a[i][0]", "cannot be cast to int");
     test("var a = new int[10][1]; a[0][0] = 3; a[0][0]", 3);
     test("var a = new int[10][1]; a[-1][0] = 3; a[-1][0]", 3);
@@ -927,8 +929,8 @@ public class ListMapArrayTests extends BaseTest {
     test("def arr = new byte[10]; 10.each{ arr[it] = it }; long result = 0; for (def i = 0; i < 10; i++) { result += arr[i] }; result", 45L);
     testError("byte[] a = new byte[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast to byte");
     testError("def a = new byte[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast to byte");
-    testError("def a = new byte[10][4]; byte[] b = a", "cannot convert");
-    testError("byte[][] a = new byte[10][4]; byte[] b = a", "cannot convert");
+    testError("def a = new byte[10][4]; byte[] b = a", "cannot be cast");
+    testError("byte[][] a = new byte[10][4]; byte[] b = a", "cannot cast");
     test("var a = new byte[10]; a[0] = 3; a[0]", (byte)3);
     test("var a = new byte[10]; a[-1] = 3; a[-1]", (byte)3);
     test("var a = new byte[10]; def i = 0; a[i] = 3; a[i]", (byte)3);
@@ -1025,7 +1027,7 @@ public class ListMapArrayTests extends BaseTest {
     test("def x = 3.2D; def a = new byte[10][4]; def i = -1; a[i][i] = x; a[i][i]", (byte)3);
     testError("byte[][] a = new byte[]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
     testError("byte[][] a = new byte[][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
-    testError("byte[][] a = new byte[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
+    testError("byte[][] a = new byte[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
     testError("byte[][][] a = new byte[10][][4]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "unexpected token");
     //testError("byte[][] a = new byte[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
     testError("byte[][] a = new byte[10][]; def i = -1; def x = 'abc'; a[i] = new byte[4]; a[i][0] = x; a[i][0]", "cannot be cast to byte");
@@ -1119,9 +1121,9 @@ public class ListMapArrayTests extends BaseTest {
     testError("long[][] a = new long[10][-4]; a[0][0]", "negative");
     testError("long[][] a = new long[]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
     testError("long[][] a = new long[][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
-    testError("long[][] a = new long[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
+    testError("long[][] a = new long[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
     testError("long[][][] a = new long[10][][4]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "unexpected token");
-    testError("long[][] a = new long[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
+    testError("long[][] a = new long[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
     testError("long[][] a = new long[10][]; def i = -1; def x = 'abc'; a[i] = new long[4]; a[i][0] = x; a[i][0]", "cannot be cast");
   }
 
@@ -1333,9 +1335,9 @@ public class ListMapArrayTests extends BaseTest {
     test("def x = 3.2D; def a = new double[10][4]; def i = -1; a[i][i] = x; a[i][i]", 3.2D);
     testError("double[][] a = new double[]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
     testError("double[][] a = new double[][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "need a size");
-    testError("double[][] a = new double[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
+    testError("double[][] a = new double[10][4][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
     testError("double[][][] a = new double[10][][4]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "unexpected token");
-    testError("double[][] a = new double[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot cast");
+    testError("double[][] a = new double[10][]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot convert");
     testError("double[][] a = new double[10][]; def i = -1; def x = 'abc'; a[i] = new double[4]; a[i][0] = x; a[i][0]", "cannot be cast");
     test("var a = new double[10][1]; a[0][0] = 3; a[0][0]", 3D);
     test("var a = new double[10][1]; a[-1][0] = 3; a[-1][0]", 3D);
@@ -1624,20 +1626,20 @@ public class ListMapArrayTests extends BaseTest {
     test("def x = 'abc'; def a = new String[10]; Decimal i = -1; a[i] = x; a[i]", "abc");
     test("def x = 'abc'; def a = new String[10]; def i = 0; a[i] = x; a[i]", "abc");
     test("def x = 'abc'; def a = new String[10]; def i = -1; a[i] = x; a[i]", "abc");
-    testError("def x = 1; def a = new String[10]; def i = 0; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; def i = -1; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; a[0] = x; a[0]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; a[-1] = x; a[-1]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; int i = 0; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; int i = -1; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; long i = 0; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; long i = -1; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; double i = 0; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; double i = -1; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; Decimal i = 0; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; Decimal i = -1; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; def i = 0; a[i] = x; a[i]", "cannot convert");
-    testError("def x = 1; def a = new String[10]; def i = -1; a[i] = x; a[i]", "cannot convert");
+    testError("def x = 1; def a = new String[10]; def i = 0; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; def i = -1; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; a[0] = x; a[0]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; a[-1] = x; a[-1]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; int i = 0; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; int i = -1; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; long i = 0; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; long i = -1; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; double i = 0; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; double i = -1; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; Decimal i = 0; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; Decimal i = -1; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; def i = 0; a[i] = x; a[i]", "cannot cast");
+    testError("def x = 1; def a = new String[10]; def i = -1; a[i] = x; a[i]", "cannot cast");
     test("String[] a = new String[10]; a[0]", null);
     test("def a = new String[10]; a[0]", null);
     test("var a = new String[10]; a[0] = 'abc'; a[0]", "abc");
@@ -1647,6 +1649,8 @@ public class ListMapArrayTests extends BaseTest {
     test("var a = new String[1];  a[0] = 'abc'; var x = a[0]; x instanceof String", true);
     test("(['1','-2','3'] as String[]).toString()", "['1', '-2', '3']");
     test("([['1'],['-2'],['3']] as String[][]).toString()", "[['1'], ['-2'], ['3']]");
+    test("String[] x = new String[1]; def s = (Object[])x; s[0] = 'abc'", "abc");
+    test("Object[] x = new Object[1]; def s = (String[])x; s[0] = 'abc'", "abc");
   }
 
   @Test public void arrayError() {
@@ -1731,6 +1735,22 @@ public class ListMapArrayTests extends BaseTest {
     test("([1,-2,3] as Object[]).toString()", "[1, -2, 3]");
     test("([[1],[-2],[3]] as Object[][]).toString()", "[[1], [-2], [3]]");
   }
+  
+  @Test public void arrayAsList() {
+    test("Map[] oarr = new Map[10]; List x = oarr as List; x[1] = [a:'123']; oarr[1]", null);
+    test("List[] oarr = new List[10]; List x = oarr as List; x[1] = ['123']; oarr[1]", null);
+    test("String[] oarr = new String[10]; List x = oarr as List; x[1] = '123'; oarr[1]", null);
+    test("String[] oarr = new String[10]; def a = oarr; List x = a; x[1] = '123'; oarr[1]", null);
+    test("String[] oarr = new String[10]; def a = oarr; List x; x = a; x[1] = '123'; oarr[1]", null);
+    test("String[] oarr = new String[10]; List x = oarr as List; x[1] = 123; oarr[1]", null);
+    test("Object[] oarr = new Object[10]; List x = oarr as List; x[1] = 123; oarr[1]", null);
+    test("int[] oarr = new int[10]; List x = oarr as List; x[1] = 123; oarr[1]", 0);
+    testError("def o2 = new Object[10]; int[] oarr = o2", "cannot cast null");
+    testError("int[] oarr = new Object[10]", "cannot cast");
+    testError("long[] x = [1,2,3] as long[]; int[][] a = [x]; a[0][1]", "cannot cast");
+    testError("def x = [1,2,3] as long[]; int[][] a = [x]; a[0][1]", "cannot cast");
+    testError("int[] a; List x = [[]]; a = x as int[]", "cannot convert");
+  }
 
   @Test public void otherArrayTypes() {
     test("List[] x = [[1,2],['a','b','c']]; x instanceof List[] && x[1] instanceof List && x[1] == ['a','b','c']", true);
@@ -1791,17 +1811,16 @@ public class ListMapArrayTests extends BaseTest {
     test("int[] a = new int[10]; a = [1L,2L,3L]", Utils.listOf(1L, 2L, 3L));
     test("int[] a = new int[10]; a = [1L,2L,3L]; a", new int[]{1,2,3});
     test("int[] a = new int[10]; a = [1L,2D,3.0]; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = x", new long[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = x; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = (int[])x", new int[]{1, 2, 3});
+    testError("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = x", "cannot cast");
+    testError("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = (int[])x", "cannot cast");
     test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = x as int[]", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = (long[])x; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = x as long[]; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; def y = x; a = y; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; long[] x = [1L,2D,3.0]; def y = x; a = y", new long[]{1, 2, 3});
-    test("int[] a = new int[10]; double[] x = [1L,2D,3.0]; a = x; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new int[]{1, 2, 3});
-    test("int[] a = new int[10]; String[] x = ['a','b','c']; a = x; a", new int[]{97, 98, 99});
+    testError("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = (long[])x; a", "cannot cast");
+    testError("int[] a = new int[10]; long[] x = [1L,2D,3.0]; a = x as long[]; a", "cannot cast");
+    testError("int[] a = new int[10]; long[] x = [1L,2D,3.0]; def y = x; a = y; a", "cannot cast");
+    testError("int[] a = new int[10]; double[] x = [1L,2D,3.0]; a = x", "cannot cast");
+    testError("int[] a = new int[10]; Decimal[] x = [1L,2D,3.0]; a = x", "cannot cast");
+    testError("int[] a = new int[10]; String[] x = ['a','b','c']; a = x", "cannot cast");
+    testError("int[] a = new int[10]; String[] x = ['a','b','c']; x = a", "cannot cast");
     test("int[][] a = new int[10][]; a = [[1L,2D,3.0]]; a[0]", new int[]{1, 2, 3});
     test("int[][] a = new int[10][]; a = [[1L,2D,3.0]]; a[0].toString()", "[1, 2, 3]");
     test("byte[] a = [1,2,3]; a instanceof byte[] && a.sum() == 6", true);
@@ -1817,18 +1836,17 @@ public class ListMapArrayTests extends BaseTest {
     testError("byte[][] a = [1,[2],3]", "cannot cast");
     test("byte[] a = new byte[10]; a = [1L,2L,3L]; a", new byte[]{1, 2, 3});
     test("byte[] a = new byte[10]; a = [1L,2D,3.0]; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = x; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = (byte[])x; a", new byte[]{1, 2, 3});
+    testError("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = x; a", "cannot cast");
+    testError("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = (byte[])x; a", "cannot cast");
     test("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = x as byte[]; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = (long[])x; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = x as long[]; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; def y = x; a = y; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; double[] x = [1L,2D,3.0]; a = x; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new byte[]{1, 2, 3});
-    test("byte[] a = new byte[10]; String[] x = ['a','b','c']; a = x; a", new byte[]{97, 98, 99});
+    testError("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; a = (long[])x; a", "cannot cast");
+    testError("byte[] a = new byte[10]; long[] x = [1L,2D,3.0]; def y = x; a = y; a", "cannot cast");
+    testError("byte[] a = new byte[10]; double[] x = [1L,2D,3.0]; a = x; a", "cannot cast");
+    testError("byte[] a = new byte[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", "cannot cast");
+    testError("byte[] a = new byte[10]; String[] x = ['a','b','c']; a = x; a", "cannot cast");
     test("byte[][] a = new byte[10][]; a = [[1L,2D,3.0]]; a[0]", new byte[]{1, 2, 3});
     test("byte[][] a = new byte[10][]; a = [[1L,2D,3.0]]; a[0].toString()", "[1, 2, 3]");
-    testError("int[][] a = new int[10][]; a = [[1L,'2D',3.0]]; a[0]", "incompatible types");
+    testError("int[][] a = new int[10][]; a = [[1L,'2D',3.0]]; a[0]", "cannot be cast");
     test("long[] a = [1,2,3]; a instanceof long[] && a.sum() == 6", true);
     test("long[][] a = [[1],[2,3]]; a instanceof long[][] && a[1].sum() == 5", true);
     testError("long[][] a = [1,[2],3]", "cannot cast");
@@ -1840,10 +1858,10 @@ public class ListMapArrayTests extends BaseTest {
     test("long[][] a = new long[10][]; a = (long[][])[[1L,2D,3.0]]; a[0]", new long[]{1, 2, 3});
     test("long[][] a = new long[10][]; a = [[1L,2D,3.0]] as long[][]; a[0]", new long[]{1, 2, 3});
     test("long[] a = new long[10]; long[] x = [1L,2D,3.0]; a = x; a", new long[]{1, 2, 3});
-    test("long[] a = new long[10]; double[] x = [1L,2D,3.0]; a = x; a", new long[]{1, 2, 3});
-    test("long[] a = new long[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new long[]{1, 2, 3});
-    test("long[] a = new long[10]; String[] x = ['a','b','c']; a = x; a", new long[]{97, 98, 99});
-    testError("long[][] a = new long[10][]; a = [[1L,'2D',3.0]]; a[0]; a", "incompatible types");
+    testError("long[] a = new long[10]; double[] x = [1L,2D,3.0]; a = x; a", "cannot cast");
+    testError("long[] a = new long[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", "cannot cast");
+    testError("long[] a = new long[10]; String[] x = ['a','b','c']; a = x; a", "cannot cast");
+    testError("long[][] a = new long[10][]; a = [[1L,'2D',3.0]]; a[0]; a", "cannot be cast");
     test("double[] a = [1,2,3]; a instanceof double[] && a.sum() == 6", true);
     test("double[][] a = [[1],[2,3]]; a instanceof double[][] && a[1].sum() == 5", true);
     testError("double[][] a = [1,[2],3]", "cannot cast");
@@ -1851,33 +1869,37 @@ public class ListMapArrayTests extends BaseTest {
     test("double[] a = new double[10]; a = (double[])[1L,2L,3L]; a", new double[]{1, 2, 3});
     test("double[] a = new double[10]; a = [1L,2D,3.0]; a", new double[]{1, 2, 3});
     test("double[][] a = new double[10][]; a = [[1L,2D,3.0]]; a[0]", new double[]{1, 2, 3});
-    testError("double[][] a = new double[10][]; a = [[1L,'2D',3.0]]; a[0]", "incompatible types");
+    testError("double[][] a = new double[10][]; a = [[1L,'2D',3.0]]; a[0]", "cannot be cast");
     test("double[] a = new double[10]; double[] x = [1L,2D,3.0]; a = x; a", new double[]{1, 2, 3});
-    test("double[] a = new double[10]; def x = (long[])[1L,2D,3.0]; a = (double[])x; a", new double[]{1, 2, 3});
+    testError("double[] a = new double[10]; def x = (long[])[1L,2D,3.0]; a = (double[])x; a", "cannot cast");
     test("double[] a = new double[10]; double[] x = [1L,2D,3.0]; a = x; a", new double[]{1, 2, 3});
-    test("double[] a = new double[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new double[]{1, 2, 3});
-    test("double[] a = new double[10]; String[] x = ['a','b','c']; a = x; a", new double[]{97, 98, 99});
-    test("double[] a = new double[10]; String[] x = (String[])['a','b','c']; a = x; a", new double[]{97, 98, 99});
+    testError("double[] a = new double[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", "cannot cast");
+    testError("double[] a = new double[10]; String[] x = ['a','b','c']; a = x; a", "cannot cast");
     test("Decimal[] a = [1,2,3]; a instanceof Decimal[] && a.sum() == 6", true);
     test("Decimal[][] a = [[1],[2,3]]; a instanceof Decimal[][] && a[1].sum() == 5", true);
     testError("Decimal[][] a = [1,[2],3]", "cannot cast");
     test("Decimal[] a = new Decimal[10]; a = [1L,2L,3L]; a", new BigDecimal[]{BigDecimal.valueOf(1), BigDecimal.valueOf(2), BigDecimal.valueOf(3)});
     test("Decimal[] a = new Decimal[10]; a = [1L,2D,3.0]; a", new BigDecimal[]{BigDecimal.valueOf(1), BigDecimal.valueOf(2.0), BigDecimal.valueOf(3.0)});
     test("Decimal[][] a = new Decimal[10][]; a = [[1L,2D,3.0]]; a[0]", new BigDecimal[]{BigDecimal.valueOf(1), BigDecimal.valueOf(2.0), BigDecimal.valueOf(3.0)});
-    testError("Decimal[][] a = new Decimal[10][]; a = [[1L,'2D',3.0]]; a[0]", "incompatible types");
+    testError("Decimal[][] a = new Decimal[10][]; a = [[1L,'2D',3.0]]; a[0]", "cannot be cast");
     test("Decimal[] a = new Decimal[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new BigDecimal[]{BigDecimal.valueOf(1), BigDecimal.valueOf(2.0), BigDecimal.valueOf(3.0)});
     test("Decimal[] a = new Decimal[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new BigDecimal[]{BigDecimal.valueOf(1), BigDecimal.valueOf(2.0), BigDecimal.valueOf(3.0)});
     test("Decimal[] a = new Decimal[10]; Decimal[] x = [1L,2D,3.0]; a = x; a", new BigDecimal[]{BigDecimal.valueOf(1), BigDecimal.valueOf(2.0), BigDecimal.valueOf(3.0)});
-    test("Decimal[] a = new Decimal[10]; String[] x = ['a','b','c']; a = x; a", new BigDecimal[]{BigDecimal.valueOf(97), BigDecimal.valueOf(98), BigDecimal.valueOf(99)});
-    testError("String[][] a = new String[10][]; a = [[1L,2D,3.0]]; a[0]", "cannot convert");
-    testError("String[][] a = new String[10][]; int[][] x = [[1L,2D,3.0]]; a = x; a[0]", "cannot convert");
-    testError("String[][] a = new String[10][]; def x = [[1L,2D,3.0]]; a = x; a[0]", "cannot convert");
-    testError("String[] a = [[1L,2D,3.0]]; a", "cannot convert");
+    testError("Decimal[] a = new Decimal[10]; String[] x = ['a','b','c']; a = x; a", "cannot cast");
+    testError("String a = 2D; a", "cannot cast");
+    testError("String[] a = new String[10]; a = [1L,2D,3.0]; a[0]", "cannot cast");
+    testError("String[][] a = new String[10][]; a = [[1L,2D,3.0]]; a[0]", "cannot cast");
+    testError("String[][] a = new String[10][]; int[][] x = [[1L,2D,3.0]]; a = x; a[0]", "cannot cast");
+    testError("String[][] a = new String[10][]; def x = [[1L,2D,3.0]]; a = x; a[0]", "cannot cast");
+    testError("String[] a = [[1L,2D,3.0]]; a", "cannot cast");
     test("Object[][] a = new Object[10][]; a = [[1L,2D,3.0]]; a[0]", new Object[]{1L,2D,BigDecimal.valueOf(3.0)});
-    test("Object[][] a = new Object[10][]; int[][] x = [[1L,2D,3.0]]; a = x; a[0]", new Object[]{1,2,3});
-    test("Object[][] a = new Object[10][]; int[][] x = [[1L,2D,3.0]]; a = (Object[][])x; a[0]", new Object[]{1,2,3});
+    testError("Object[][] a = new Object[10][]; int[][] x = [[1L,2D,3.0]]; a = x; a[0]", "cannot cast");
+    testError("Object[][] a = new Object[10][]; int[][] x = [[1L,2D,3.0]]; a = (Object[][])x; a[0]", "cannot cast");
     test("Object[] a = [[1L,2D,3.0]]; a", new Object[]{Utils.listOf(1L,2D,BigDecimal.valueOf(3.0))});
-    test("Object[] a = [[1],[1,1],[4]]; int[] x = [2,3]; a[1] = x; int[][] i = a", new int[][]{new int[]{1}, new int[]{2,3}, new int[]{4}});
+    test("Object[] a = [[1],[1,1],[4]]; int[] x = [2,3]; a[1] = x; int[][] i = a; i[1][1]", 3);
+    test("Object[] a = [[1],[1,1],[4]]; int[] x = [2,3]; a[1] = x; int[][] i; i = a; i[1][1]", 3);
+    test("Object[] a = [[1],[1,1],[4]]; int[] x = [2,3]; a[1] = x; int[][] f() { a }; f()[1][1]", 3);
+    test("Object[] a = [[1],[1,1],[4]]; int[] x = [2,3]; a[1] = x; def f(int[][] i) { i }; f(a)[1][1]", 3);
     test("[1,2,3] as int[]", new int[]{1,2,3});
     test("String[][] a = new String[10][]; int[][] x = [[1L,2D,3.0]]; a = x as String[][]; a[0]", new String[]{"1","2","3"});
     test("String[][] a = new String[10][]; def x = [[1L,2D,3.0]]; a = x as String[][]; a[0]", new String[]{"1","2.0","3.0"});
@@ -1889,6 +1911,19 @@ public class ListMapArrayTests extends BaseTest {
     test("boolean[] x = [true,false,true]; x as List", Utils.listOf(true,false,true));
     test("([1,2,3] as int[]) == ([1,2,3] as int[])", true);
     test("([1,2,3] as int[]) == [1,2,3]", true);
+    testError("long[] x; int[] i; i = x", "cannot cast");
+    testError("long[] x; int[] i; i = (int[])x", "cannot cast");
+    test("def x; int[] i; i = (int[])x", null);
+    testError("class X{}; class Y{}; X[] x; Y[] y; x = y", "cannot cast");
+    testError("class X{}; class Y{}; X[] x; Y[] y; x = (X[])y", "cannot cast");
+    test("class X{}; class Y extends X{}; X[] x; Y[] y; x = (X[])y", null);
+    test("class X{}; class Y extends X{}; X[] x; Y[] y; x = y", null);
+    testError("class X{}; class Y extends X{}; X[] x; Y[] y; y = x", "cannot cast");
+    testError("class X{}; class Y extends X{}; X[] x; Y[] y; y = (Y[])x", "cannot cast");
+    testError("def f(int[] i) { i.size() }; f([1,2,3] as long[])", "cannot cast");
+    testError("def f(int[] i) { i.size() }; def x = [1,2,3] as long[]; f(x)", "cannot cast");
+    testError("int[] f() { [1,2,3] as long[] }; f()", "not compatible");
+    testError("int[] f() { def x = [1,2,3] as long[]; x }; f()", "cannot cast");
   }
 
   @Test public void arrayComparisons() {

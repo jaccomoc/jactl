@@ -1484,11 +1484,24 @@ FINISH_LIST: mv.visitLabel(FINISH_LIST);
   }
 
   /**
-   * Compile initNoAsync method which initialises an instance created via auto-creation
-   * (e.g. x.y.z = ...). Needs to make sure that no Continuation is thrown and needs to
-   * make sure that there are no mandatory fields for this class (or parent class).
+   * Compile two initNoAsync methods:
+   * <ul>
+   *   <li>
+   *     Version that initialises an instance created via auto-creation
+   *     (e.g. x.y.z = ...). Needs to make sure that no Continuation is thrown and needs to
+   *      make sure that there are no mandatory fields for this class (or parent class).
+   *   </li>
+   *   <li>
+   *     Version used for assignment of maps to instance types where type only known at runtime.
+   *   </li>
+   * </ul>
    */
   private void compileInitNoAsync() {
+    compileInitNoAsyncAutoCreation();
+    compileInitNoAsyncAssignment();
+  }
+  
+  private void compileInitNoAsyncAutoCreation() {
     final int THIS_SLOT         = 0;
     final int SOURCE_SLOT       = 1;
     final int OFFSET_SLOT       = 2;
@@ -1512,6 +1525,9 @@ FINISH_LIST: mv.visitLabel(FINISH_LIST);
     if (!classDescriptor.getAllMandatoryFields().isEmpty()) {
       error.accept("Cannot auto-create: type " + classDescriptor.getPrettyName() + " has mandatory field(s) " + String.join(", ", classDescriptor.getAllMandatoryFields().keySet()));
     }
+    else if (classDescriptor.getInitMethod().isAsync()) {
+      error.accept("Cannot auto-create: type " + classDescriptor.getPrettyName() + " has async field initialisers");
+    }
     else if (classDescriptor.allFieldsAreDefaults()) {
       // If we all fields are just default values then we have nothing to do
       mv.visitVarInsn(ALOAD, THIS_SLOT);
@@ -1519,13 +1535,6 @@ FINISH_LIST: mv.visitLabel(FINISH_LIST);
     }
     else {
       // NOTE: since we are invoking our init wrapper we will also initialise fields in our base class
-
-      // Invoke init wrapper and if it throws a Continuation turn it into an error
-      Label blockStart = new Label();
-      Label blockEnd   = new Label();
-      Label catchLabel = new Label();
-      mv.visitTryCatchBlock(blockStart, blockEnd, catchLabel, Utils.CONTINUATION_INTERNAL);
-      mv.visitLabel(blockStart);
       mv.visitVarInsn(ALOAD, THIS_SLOT);
       mv.visitInsn(ACONST_NULL);      // Continuation
       mv.visitVarInsn(ALOAD, SOURCE_SLOT);
@@ -1538,10 +1547,49 @@ FINISH_LIST: mv.visitLabel(FINISH_LIST);
                          false);
       mv.visitTypeInsn(CHECKCAST, internalName);
       mv.visitInsn(ARETURN);
-      mv.visitLabel(blockEnd);
+    }
 
-      mv.visitLabel(catchLabel);
-      error.accept("Detected async function invocation during instance auto-creation (which is not allowed)");
+    mv.visitMaxs(0, 0);
+    mv.visitEnd();
+  }
+  
+  private void compileInitNoAsyncAssignment() {
+    final int THIS_SLOT         = 0;
+    final int SOURCE_SLOT       = 1;
+    final int OFFSET_SLOT       = 2;
+    final int OBJ_ARR_SLOT      = 3;
+
+    MethodVisitor mv = cv.visitMethod(ACC_PUBLIC, Utils.JACTL_INIT_NOASYNC,
+                                      Type.getMethodDescriptor(JACTL_OBJECT_TYPE, Utils.STRING_TYPE, Utils.INT_TYPE, Utils.OBJECT_ARR_TYPE),
+                                      null, null);
+
+    mv.visitCode();
+
+    Consumer<String> error = msg -> {
+      mv.visitTypeInsn(NEW, RUNTIME_ERROR_INTERNAL);
+      mv.visitInsn(DUP);
+      Utils.loadConst(mv, msg, context);
+      mv.visitVarInsn(ALOAD, SOURCE_SLOT);
+      mv.visitVarInsn(ILOAD, OFFSET_SLOT);
+      mv.visitMethodInsn(INVOKESPECIAL, "io/jactl/runtime/RuntimeError", "<init>", "(Ljava/lang/String;Ljava/lang/String;I)V", false);
+      mv.visitInsn(ATHROW);
+    };
+
+    if (classDescriptor.getInitMethod().isAsync()) {
+      error.accept("Cannot convert Map to instance in this context as class " + classDescriptor.getPrettyName() + " has async field initialisers");
+    }
+    else {
+      mv.visitVarInsn(ALOAD, THIS_SLOT);
+      mv.visitInsn(ACONST_NULL);
+      mv.visitVarInsn(ALOAD, SOURCE_SLOT);
+      mv.visitVarInsn(ILOAD, OFFSET_SLOT);
+      mv.visitVarInsn(ALOAD, OBJ_ARR_SLOT);
+      mv.visitMethodInsn(INVOKEVIRTUAL, internalName, Utils.JACTL_INIT_WRAPPER,
+                         Type.getMethodDescriptor(Utils.OBJECT_TYPE,
+                                                  Utils.CONTINUATION_TYPE, Utils.STRING_TYPE,
+                                                  Utils.INT_TYPE, Utils.OBJECT_ARR_TYPE),
+                         false);
+      mv.visitInsn(ARETURN);
     }
 
     mv.visitMaxs(0, 0);

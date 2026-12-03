@@ -176,7 +176,7 @@ public class BuiltinFunctionTests extends BaseTest {
     test("[a:true,b:false,c:true].filter{it[1]}.map{it[0]}", Utils.listOf("a", "c"));
     test("def f = [a:true,b:false,c:true].filter; f{it[1]}.map{it[0]}", Utils.listOf("a", "c"));
     test("def x = [a:true,b:false,c:true]; x.filter{it[1]}.map{it[0]}", Utils.listOf("a", "c"));
-    testError("[1,2,3].filter('abc')", "cannot convert");
+    testError("[1,2,3].filter('abc')", "cannot cast");
     testError("def f = [1,2,3].filter; f('abc')", "cannot be cast to function");
     test("[null,null,'P'].filter{it != ' '}", Arrays.asList(null, null, "P"));
     test("[null,null,'P'].map{sleep(0,it)}.filter{it != ' '}", Arrays.asList(null, null, "P"));
@@ -209,7 +209,7 @@ public class BuiltinFunctionTests extends BaseTest {
     test("[a:true,b:true,c:true].allMatch{it[1]}", true);
     test("def f = [a:true,b:false,c:true].allMatch; f{it[1]}", false);
     test("def f = [a:true,b:true,c:true].allMatch; f{it[1]}", true);
-    testError("[1,2,3].allMatch('abc')", "cannot convert");
+    testError("[1,2,3].allMatch('abc')", "cannot cast");
     testError("def f = [1,2,3].allMatch; f('abc')", "cannot be cast to function");
     test("[null,null,'P'].allMatch{it != ' '}", true);
     test("[null,null,'P'].map{sleep(0,it)}.allMatch{it != ' '}", true);
@@ -248,7 +248,7 @@ public class BuiltinFunctionTests extends BaseTest {
     test("[a:true,b:true,c:true].noneMatch{!it[1]}", true);
     test("def f = [a:true,b:false,c:true].noneMatch; f{it[1]}", false);
     test("def f = [a:true,b:true,c:true].noneMatch; f{!it[1]}", true);
-    testError("[1,2,3].noneMatch('abc')", "cannot convert");
+    testError("[1,2,3].noneMatch('abc')", "cannot cast");
     testError("def f = [1,2,3].noneMatch; f('abc')", "cannot be cast to function");
     test("[null,null,'P'].noneMatch{it != ' '}", false);
     test("[null,null,'P'].map{sleep(0,it)}.noneMatch{it != ' '}", false);
@@ -289,7 +289,7 @@ public class BuiltinFunctionTests extends BaseTest {
     test("[a:true,b:true,c:true].anyMatch{!it[1]}", false);
     test("def f = [a:true,b:false,c:true].anyMatch; f{it[1]}", true);
     test("def f = [a:true,b:true,c:true].anyMatch; f{!it[1]}", false);
-    testError("[1,2,3].anyMatch('abc')", "cannot convert");
+    testError("[1,2,3].anyMatch('abc')", "cannot cast");
     testError("def f = [1,2,3].anyMatch; f('abc')", "cannot be cast to function");
     test("[null,null,'P'].anyMatch{it != ' '}", true);
     test("[null,null,'P'].map{sleep(0,it)}.anyMatch{it != ' '}", true);
@@ -325,8 +325,8 @@ public class BuiltinFunctionTests extends BaseTest {
     testError("def f = 'a:b:c'.split; f(regexx:/:/,modifiers:'i')", "no such parameter");
     test("'abc'.split()", Utils.listOf("abc"));
     test("'abc'.split(null)", Utils.listOf("abc"));
-    testError("'abc'.split(1)", "cannot convert argument of type int");
-    testError("'abc'.split(/a/,1)", "cannot convert argument of type int");
+    testError("'abc'.split(1)", "cannot cast argument of type int");
+    testError("'abc'.split(/a/,1)", "cannot cast argument of type int");
     testError("'abc'.split(/a/,'1')", "unexpected regex modifier");
     testError("'abc'.split(/a/,'f')", "unexpected regex modifier");
     testError("'abc'.split(/a/,'',1)", "too many arguments");
@@ -355,8 +355,7 @@ public class BuiltinFunctionTests extends BaseTest {
     testError("'abc'.split(/[A-Z]+/,'r')", "unexpected regex modifier 'r'");
   }
 
-  @Test
-  public void minMax() {
+  @Test public void minMax() {
     test("[(byte)1,2,3].min{ it }", (byte) 1);
     test("[(byte)1,(byte)2,(byte)3].min{ it }", (byte) 1);
     test("[1,(byte)2,(byte)3].min{ it }", 1);
@@ -780,8 +779,7 @@ public class BuiltinFunctionTests extends BaseTest {
     test("def x = 'size'; def y = [1,2,3]; y.\"$x\"()", 3);
   }
 
-  @Test
-  public void arraySize() {
+  @Test public void arraySize() {
     test("([1,2,3] as byte[]).size()", 3);
     test("def x = [1,2,3] as byte[]; x.size()", 3);
     test("def f = ([1,2,3] as byte[]).size; f()", 3);

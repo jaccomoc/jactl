@@ -540,7 +540,7 @@ public class BuiltinFunctionTests2 extends BaseTest {
     test("sprintf(format:'x1')", "x1");
     test("sprintf(format:'x1',args:[])", "x1");
     test("sprintf(format:'%s',args:['x1'])", "x1");
-    testError("sprintf(format:'%s',args:'x1')", "cannot convert argument of type string to parameter type of list");
+    testError("sprintf(format:'%s',args:'x1')", "cannot cast argument of type string to parameter type of list");
     test("def f = sprintf; f('x')", "x");
     test("def f = sprintf; f('x')", "x");
     test("def f = sprintf; f('%s','x')", "x");

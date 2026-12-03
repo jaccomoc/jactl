@@ -17,7 +17,6 @@
 
 package io.jactl;
 
-import io.jactl.runtime.JactlObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +67,7 @@ public class ClassTests extends BaseTest {
     test("class X { int i = 1; String s = sleep(0,'abc')}; X x; x = [i:2]; x.s", "abc");
     test("class X { int i = 1; String s = sleep(0,'abc')}; X[] x = new X[1]; x[0] = [i:2]; x[0].s", "abc");
     test("class X { int i = 1; String s = sleep(0,'abc')}; def x = (X)[i:2]; x.s", "abc");
+    test("class X { int i = 1; String s = sleep(0,'abc')}; X x = [i:2]; x.s", "abc");
     testError("class X { int i = 1; String s = sleep(0,'abc')}; Map m = [i:2]; switch(m) { X x -> x.s }", "map can never match");
     test("class X { int i = 1; String s = sleep(0,'abc')}; def m = [i:2]; switch(m) { X x -> x.s; _ -> 'xyz' }", "xyz");
     testError("class X { int i = 1; String s = sleep(0,'abc')}; for (X x: [[i:2]]) { x.s }", "map can never match");
@@ -394,9 +394,9 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { def f(byte x, byte y=7, byte z) { x + y + z }}; X x = new X(); x.f(1,2,3) + x.f(a)", (byte)12);
     test("def a = [1,2,3]; class X { def f(x,y=7,z=8) { x + y + z }}; new X().f(a)", Utils.listOf(1, 2, 3, 7, 8));
     test("class X { def f(String x, int y) { x + y }}; def a = ['x',2]; new X().f(a)", "x2");
-    testError("class X { def f(String x, int y) { x + y }}; def a = [2,'x']; new X().f(a)", "cannot convert object of type int to string");
+    testError("class X { def f(String x, int y) { x + y }}; def a = [2,'x']; new X().f(a)", "cannot cast object of type int to string");
     test("class X { def f = {String x, int y -> x + y }}; def a = ['x',2]; new X().f(a)", "x2");
-    testError("class X { def f = {String x, int y -> x + y } };  def a = [2,'x']; new X().f(a)", "cannot convert object of type int to string");
+    testError("class X { def f = {String x, int y -> x + y } };  def a = [2,'x']; new X().f(a)", "cannot cast object of type int to string");
     test("class X { def f(x,y,z) { x + y + z }}; X x = new X(); x.f(1,2,3) + x.f([1,2,3])", 12);
     test("class X { def f = { x,y,z -> x + y + z }}; X x = new X(); x.f(1,2,3) + x.f([1,2,3])", 12);
     test("class X { def f = { x,y,z -> x + y + z } }; def a = [1,2,3]; X x = new X(); x.f(1,2,3) + x.f(a)", 12);
@@ -421,9 +421,9 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { def f(x,y=7,z) { x + y + z }}; X x = new X(); x.\"${'f'}\"(1,2,3) + x.\"${'f'}\"(a)", 12);
     test("def a = [1,2,3]; class X { def f(x,y=7,z=8) { x + y + z }}; new X().\"${'f'}\"(a)", Utils.listOf(1, 2, 3, 7, 8));
     test("class X { def f(String x, int y) { x + y }}; def a = ['x',2]; new X().\"${'f'}\"(a)", "x2");
-    testError("class X { def f(String x, int y) { x + y }}; def a = [2,'x']; new X().\"${'f'}\"(a)", "cannot convert object of type int to string");
+    testError("class X { def f(String x, int y) { x + y }}; def a = [2,'x']; new X().\"${'f'}\"(a)", "cannot cast object of type int to string");
     test("class X { def f = {String x, int y -> x + y }}; def a = ['x',2]; new X().\"${'f'}\"(a)", "x2");
-    testError("class X { def f = {String x, int y -> x + y } };  def a = [2,'x']; new X().\"${'f'}\"(a)", "cannot convert object of type int to string");
+    testError("class X { def f = {String x, int y -> x + y } };  def a = [2,'x']; new X().\"${'f'}\"(a)", "cannot cast object of type int to string");
     test("class X { def f(int x, int y, int z) { x + y + z }}; X x = new X(); x.\"${'f'}\"(1,2,3) + x.\"${'f'}\"([1,2,3])", 12);
     test("class X { def f = { int x, int y, int z -> x + y + z }}; X x = new X(); x.\"${'f'}\"(1,2,3) + x.\"${'f'}\"([1,2,3])", 12);
     test("class X { def f = { int x, int y, int z -> x + y + z } }; def a = [1,2,3]; X x = new X(); x.\"${'f'}\"(1,2,3) + x.\"${'f'}\"(a)", 12);
@@ -439,7 +439,7 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { static def f(x,y=7,z) { x + y + z }}; X x = new X(); x.f(1,2,3) + x.f(a)", 12);
     test("def a = [1,2,3]; class X { static def f(x,y=7,z=8) { x + y + z }}; new X().f(a)", Utils.listOf(1, 2, 3, 7, 8));
     test("class X { static def f(String x, int y) { x + y }}; def a = ['x',2]; new X().f(a)", "x2");
-    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; new X().f(a)", "cannot convert object of type int to string");
+    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; new X().f(a)", "cannot cast object of type int to string");
     test("class X { static def f(x,y,z) { x + y + z }}; X x = new X(); x.f(1,2,3) + x.f([1,2,3])", 12);
     test("class X { static int f(int x,int y, int z) { x + y + z }}; X x = new X(); x.f(1,2,3) + x.f([1,2,3])", 12);
     test("class X { static def f(x, y) { x + y }}; new X().f([1,2])", 3);
@@ -453,7 +453,7 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { static def f(x,y=7,z) { x + y + z }}; def x = new X(); x.f(1,2,3) + x.f(a)", 12);
     test("def a = [1,2,3]; class X { static def f(x,y=7,z=8) { x + y + z }}; def x = new X(); x.f(a)", Utils.listOf(1, 2, 3, 7, 8));
     test("class X { static def f(String x, int y) { x + y }}; def a = ['x',2]; def x = new X(); x.f(a)", "x2");
-    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; def x = new X(); x.f(a)", "cannot convert object of type int to string");
+    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; def x = new X(); x.f(a)", "cannot cast object of type int to string");
     test("class X { static def f(x,y,z) { x + y + z }}; def x = new X(); x.f(1,2,3) + x.f([1,2,3])", 12);
     test("class X { static def f(x, y) { x + y }}; def x = new X(); x.f([1,2])", 3);
     test("class X { static def f(x, y=3) { x + y }}; def x = new X(); x.f([1,2])", Utils.listOf(1, 2, 3));
@@ -466,7 +466,7 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { static def f(x,y=7,z) { x + y + z }}; def x = new X(); x.\"${'f'}\"(1,2,3) + x.\"${'f'}\"(a)", 12);
     test("def a = [1,2,3]; class X { static def f(x,y=7,z=8) { x + y + z }}; def x = new X(); x.\"${'f'}\"(a)", Utils.listOf(1, 2, 3, 7, 8));
     test("class X { static def f(String x, int y) { x + y }}; def a = ['x',2]; def x = new X(); x.\"${'f'}\"(a)", "x2");
-    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; def x = new X(); x.\"${'f'}\"(a)", "cannot convert object of type int to string");
+    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; def x = new X(); x.\"${'f'}\"(a)", "cannot cast object of type int to string");
     test("class X { static def f(x,y,z) { x + y + z }}; def x = new X(); x.\"${'f'}\"(1,2,3) + x.\"${'f'}\"([1,2,3])", 12);
     test("class X { static def f(x, y) { x + y }}; def x = new X(); x.\"${'f'}\"([1,2])", 3);
     test("class X { static def f(x, y=3) { x + y }}; def x = new X(); x.\"${'f'}\"([1,2])", Utils.listOf(1, 2, 3));
@@ -483,7 +483,7 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { static def f(x,y=7,z) { x + y + z }}; X.f(1,2,3) + X.f(a)", 12);
     test("def a = [1,2,3]; class X { static def f(x,y=7,z=8) { x + y + z }}; X.f(a)", Utils.listOf(1,2,3,7,8));
     test("class X { static def f(String x, int y) { x + y }}; def a = ['x',2]; X.f(a)", "x2");
-    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; X.f(a)", "cannot convert object of type int to string");
+    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; X.f(a)", "cannot cast object of type int to string");
     test("class X { static def f(x,y,z) { x + y + z }}; X.f(1,2,3) + X.f([1,2,3])", 12);
     test("class X { static def f(x, y) { x + y }}; X.f([1,2])", 3);
     test("class X { static def f(x, y=3) { x + y }}; X.f([1,2])", Utils.listOf(1,2,3));
@@ -496,7 +496,7 @@ public class ClassTests extends BaseTest {
     test("def a = [1,2,3]; class X { static def f(x,y=7,z) { x + y + z }}; X.\"${'f'}\"(1,2,3) + X.\"${'f'}\"(a)", 12);
     test("def a = [1,2,3]; class X { static def f(x,y=7,z=8) { x + y + z }}; X.\"${'f'}\"(a)", Utils.listOf(1,2,3,7,8));
     test("class X { static def f(String x, int y) { x + y }}; def a = ['x',2]; X.\"${'f'}\"(a)", "x2");
-    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; X.\"${'f'}\"(a)", "cannot convert object of type int to string");
+    testError("class X { static def f(String x, int y) { x + y }}; def a = [2,'x']; X.\"${'f'}\"(a)", "cannot cast object of type int to string");
     test("class X { static def f(x,y,z) { x + y + z }}; X.\"${'f'}\"(1,2,3) + X.\"${'f'}\"([1,2,3])", 12);
     test("class X { static def f(x, y) { x + y }}; X.\"${'f'}\"([1,2])", 3);
     test("class X { static def f(x, y=3) { x + y }}; X.\"${'f'}\"([1,2])", Utils.listOf(1,2,3));
@@ -522,7 +522,7 @@ public class ClassTests extends BaseTest {
     test("class X { def f(int x, int y) { x*y }}; new X().f(x:2,y:3)", 6);
     test("class X { def f(int x, int y=3) { x*y }}; new X().f(x:2)", 6);
     test("class X { def f(Map x, int y=3) { x.y = y; x }}; new X().f([x:2])", Utils.mapOf("x",2,"y",3));
-    testError("class X { def f(Map x, int y=3) { x.y = y; x }}; new X().f(x:2)", "cannot convert argument of type int to parameter type of Map");
+    testError("class X { def f(Map x, int y=3) { x.y = y; x }}; new X().f(x:2)", "cannot cast argument of type int to parameter type of Map");
     test("class X { def f(def x, int y=3) { x.y = y; x }}; new X().f([x:2])", Utils.mapOf("x",2,"y",3));
     testError("class X { def f(def x, int y=3) { x.y = y; x }}; new X().f(x:2)", "invalid object type");
     test("class X { def f(Map x, int y=3) { x.y = y; x }}; new X().f([x:2,y:4])", Utils.mapOf("x",2,"y",3));
@@ -588,7 +588,7 @@ public class ClassTests extends BaseTest {
     test("class X { def f(int x, int y) { x*y }}; X x = new X(); x.f(x:2,y:3)", 6);
     test("class X { def f(int x, int y=3) { x*y }}; X x = new X(); x.f(x:2)", 6);
     test("class X { def f(Map x, int y=3) { x.y = y; x }}; X x = new X(); x.f([x:2])", Utils.mapOf("x",2,"y",3));
-    testError("class X { def f(Map x, int y=3) { x.y = y; x }}; X x = new X(); x.f(x:2)", "cannot convert argument of type int to parameter type of Map");
+    testError("class X { def f(Map x, int y=3) { x.y = y; x }}; X x = new X(); x.f(x:2)", "cannot cast argument of type int to parameter type of Map");
     test("class X { def f(def x, int y=3) { x.y = y; x }}; X x = new X(); x.f([x:2])", Utils.mapOf("x",2,"y",3));
     testError("class X { def f(def x, int y=3) { x.y = y; x }}; X x = new X(); x.f(x:2)", "invalid object type");
     test("class X { def f(Map x, int y=3) { x.y = y; x }}; X x = new X(); x.f([x:2,y:4])", Utils.mapOf("x",2,"y",3));
@@ -658,7 +658,7 @@ public class ClassTests extends BaseTest {
     test("class X { static def f(int x, int y) { x*y }}; X.f(x:2,y:3)", 6);
     test("class X { static def f(int x, int y=3) { x*y }}; X.f(x:2)", 6);
     test("class X { static def f(Map x, int y=3) { x.y = y; x }}; X.f([x:2])", Utils.mapOf("x",2,"y",3));
-    testError("class X { static def f(Map x, int y=3) { x.y = y; x }}; X.f(x:2)", "cannot convert argument of type int to parameter type of Map");
+    testError("class X { static def f(Map x, int y=3) { x.y = y; x }}; X.f(x:2)", "cannot cast argument of type int to parameter type of Map");
     test("class X { static def f(def x, int y=3) { x.y = y; x }}; X.f([x:2])", Utils.mapOf("x",2,"y",3));
     testError("class X { static def f(def x, int y=3) { x.y = y; x }}; X.f(x:2)", "invalid object type");
     test("class X { static def f(Map x, int y=3) { x.y = y; x }}; X.f([x:2,y:4])", Utils.mapOf("x",2,"y",3));
@@ -717,8 +717,8 @@ public class ClassTests extends BaseTest {
     testError("class X { String a = ''; int b; List c = []; Map d = [:] }; new X('abc').b", "cannot be cast to int");
     test("class X { String a; int b; List c; Map d = [:] }; new X('abc', 1, [1,2,3]).c[2]", 3);
     testError("class X { String a = ''; int b; List c = []; Map d = [:] }; new X('abc', 1, [1,2,3], 5, 6).c[2]", "too many arguments");
-    testError("class X { String a; int b; List c; Map d }; new X('abc', 1, [1,2,3], 5).c[2]", "cannot convert argument of type int");
-    testError("class X { String a; int b; List c; Map d }; new X(123, 1, [1,2,3], 5).c[2]", "cannot convert argument of type int");
+    testError("class X { String a; int b; List c; Map d }; new X('abc', 1, [1,2,3], 5).c[2]", "cannot cast argument of type int");
+    testError("class X { String a; int b; List c; Map d }; new X(123, 1, [1,2,3], 5).c[2]", "cannot cast argument of type int");
     test("class X { X x; int i}; new X(new X(null,2),1).x.i", 2);
     test("class X { X x; int i}; new X([x:null,i:2],1).x.i", 2);
     test("class X { X x; int i}; new X([\"${'x'}\":null,i:2],1).x.i", 2);
@@ -736,7 +736,7 @@ public class ClassTests extends BaseTest {
     test("class X { def a; X x = null }; new X([a:3]).a.a", 3);
     test("class X { def a; X x = null }; def z = [a:2,x:null]; new X([a:3,x:z]).a.a", 3);
     test("class X { def a; X x = null }; def z = [a:2,x:null]; new X(a:3,x:z).x.a", 2);
-    testError("class X { def a; X x = null }; int z = 1; new X(a:3,x:z).x.a", "cannot convert");
+    testError("class X { def a; X x = null }; int z = 1; new X(a:3,x:z).x.a", "cannot cast");
     testError("class X { def a; X x = null }; def z = 1; new X(a:3,x:z).x.a", "int cannot be cast to");
     testError("class X { def a; X x = null }; def z = [a:4,x:4]; new X(a:3,x:z).x.a", "int cannot be cast to");
     testError("class X { def a; X x = null }; def z = [a:4,x:[1,null]]; new X(a:3,x:z).x.a", "List cannot be cast to");
@@ -1063,7 +1063,7 @@ public class ClassTests extends BaseTest {
     test("class X { int i }; X x = [i:2]; x.i = 3; x.i", 3);
     test("class X { int i }; X x = [i:2]; x['i'] = 3", 3);
     test("class X { int i }; X x = [i:2]; x['i'] = 3; x['i']", 3);
-    testError("class X { int i }; X x = [2]; x.i", "cannot coerce from list to instance");
+    testError("class X { int i }; X x = [2]; x.i", "cannot cast from list to instance");
     test("class X { int i }; X x = new X(2); X y = new X(2); x == y", true);
     test("class X { int i }; X x = new X(2); X y = new X(2); x != y", false);
     test("class X { int i }; X x = new X(2); X y = new X(3); x = y; x.i", 3);
@@ -1104,6 +1104,9 @@ public class ClassTests extends BaseTest {
     useAsyncDecorator = false;
     test("class X { byte i = 1}; X x; x = [i:2]; x.i", (byte) 2);
     test("class X { byte i=1; byte j=2 }; new X() == [i:1,j:2]", true);
+    test("class X { byte i=1; byte j=2 }; def f(X x) { x }; f([i:1,j:2]) == new X()", true);
+    test("class X { byte i=1; byte j=2 }; X f(Map x) { x }; f([i:1,j:2]) == new X()", true);
+    test("class X { byte i=1; byte j=2 }; Map f(X x) { x }; f([i:1,j:2]) == [i:1,j:2]", true);
     test("class X { byte i=1; byte j=2 }; new X() != [i:1,j:2]", false);
     test("class X { byte i=1; byte j=2 }; new X() == [i:1,j:2,k:3]", false);
     test("class X { byte i=1; byte j=2 }; new X() != [i:1,j:2,k:3]", true);
@@ -1172,6 +1175,15 @@ public class ClassTests extends BaseTest {
     test("class N { String name; N next = null }; def a = new N(name:'a'); def b = new N(name:'b', next:a); a.next = b; def m = a as Map; m.next instanceof Map && m.next.next === m", true);
     test("class N { String name; N next = null }; def a = new N(name:'a'); def b = new N(name:'b', next:a); a.next = b; (a as Map).toString()", "[name:'a', next:[name:'b', next:<CIRCULAR_REF>]]");
     test("class X { int i = 0; X x = null }; def x = new X(); x.x = x; def m = x as Map; m.x.x.x.i", 0);
+    test("class X { int i = 1 }; class Y { int j = 2; X x = new X() }; def m = new Y(); def z = [i:123]; m.x = z; m.toString()", "[j:2, x:[i:123]]");
+    test("class X { int i = 1 }; class Y { int j = 2; X x = new X() }; def m = new Y(); m.x = [i:123]; m.toString()", "[j:2, x:[i:123]]");
+    test("class X { int i = 0 }; class Y { X x = null }; def y = new Y(); y.x = [i:7]; y.x.i", 7);
+    test("class X { int i = 0 }; X[] a = [[i:7]]; a[0].i", 7);
+    if (isAsync) {
+      testError("class X { int i = sleep(0,1) }; X[] a = [[i:7]]; a[0].i", "async field");
+      testError("class X { int i = sleep(0,1) }; class Y { int j = sleep(0,2); X x = new X() }; def m = new Y(); def z = [i:123]; m.x = z; m.toString()", "async field initialisers");
+      testError("class X { int i = sleep(0,1); int ii = sleep(0,3) }; class Y { int j = sleep(0,2); X x = new X() }; def m = new Y(); m.x = [i:123]; m.toString()", "async field initialisers");
+    }
   }
 
   @Test public void questionColon() {
@@ -1301,8 +1313,8 @@ public class ClassTests extends BaseTest {
     else {
       useAsyncDecorator = false;
       if (isAsync) {
-        testError("class X { Y y }; class Y { int i = sleep(0,3) }; X x = new X(null); x.y.i = 4; x.y.i", "detected async");
-        testError("class X { Y y }; class Y { int i = sleep(0,3) }; def x = new X(null); x.y.i = 4; x.y.i", "detected async");
+        testError("class X { Y y }; class Y { int i = sleep(0,3) }; X x = new X(null); x.y.i = 4; x.y.i", "async");
+        testError("class X { Y y }; class Y { int i = sleep(0,3) }; def x = new X(null); x.y.i = 4; x.y.i", "async");
       }
     }
     test("class X { Y y }; class Y { byte i = 3 }; X x = new X(null); x.y.i = 4; x.y.i", (byte)4);
@@ -1344,7 +1356,7 @@ public class ClassTests extends BaseTest {
     testError("class X { Y y }; class Y { String j = null }; def x = new X(null); x.y.j.i += 4", "cannot be set to map");
     testError("class X { Y y }; class Y { String j = null }; def x = new X(null); x.y.j[2].i += 4", "cannot be set to list");
     test("class X { Y y }; class Y { Z z = null }; class Z { int i = 3 }; X x = new X(null); x.y.z.i ?= 4; x.y.z.i", 4);
-    testError("class X { Y y }; class Y { Z z }; class Z { int i = 3 }; X x = new X(null); x.y.z = 4; x.y.z", "cannot convert from int");
+    testError("class X { Y y }; class Y { Z z }; class Z { int i = 3 }; X x = new X(null); x.y.z = 4; x.y.z", "cannot cast from int");
     testError("class X { Y y }; class Y { Z z }; class Z { int i = 3 }; X x = new X(null); x.y.z.i = 4; x.y.z.i", "cannot auto-create");
     testError("class X { Y y }; class Y { Z z = null }; class Z { int i = 3 }; X x = new X(null); x.y.z.i", "null object");
     testError("class X { Y y }; class Y { Z z = null }; class Z { int i = 3 }; X x = new X(null); x.y.z.i ?= true ? null : 4; x.y.z.i", "null object");
@@ -1551,8 +1563,8 @@ public class ClassTests extends BaseTest {
     test("class X { def f(){1} }; class Y extends X { def f(){2} }; class Z extends Y { def f(){3} }; def g(X x){x.f()}; g(new X())", 1);
     test("class X { def f(){1}; class Y extends X { def f(){2} }}; class Z extends X.Y { def f(){3} }; def g(X x){x.f()}; g(new X())", 1);
     test("class Y extends X { def f(){2} }; class X { def f(){1} }; class Z extends Y { def f(){3} }; def g(X x){x.f()}; g(new Z())", 3);
-    testError("class X { def f(){1} }; class Y extends X { def f(){2} }; class Z extends Y { def f(){3} }; Z z = new Y()", "cannot convert");
-    testError("class X { def f(){1} }; class Y extends X { def f(){2} }; class Z extends Y { def f(){3} }; Z z; z = new Y()", "cannot convert");
+    testError("class X { def f(){1} }; class Y extends X { def f(){2} }; class Z extends Y { def f(){3} }; Z z = new Y()", "cannot cast");
+    testError("class X { def f(){1} }; class Y extends X { def f(){2} }; class Z extends Y { def f(){3} }; Z z; z = new Y()", "cannot cast");
     testError("class X extends Y{}; class Y extends X{}; new X()", "cyclic inheritance");
     testError("class X extends Y{}; class Y extends Z{}; class Z extends X{}; new X()", "cyclic inheritance");
     testError("class X extends X{}; new X()", "class cannot extend itself");
@@ -1690,7 +1702,7 @@ public class ClassTests extends BaseTest {
     }
     else {
       if (isAsync) {
-        testError("class X { Y y = null }; class Y { int i = sleep(0,1) }; X x = new X(); x.y.i = 2", "detected async");
+        testError("class X { Y y = null }; class Y { int i = sleep(0,1) }; X x = new X(); x.y.i = 2", "async field");
       }
     }
     testError("class X { Y y = null }; class Y { int z; int i = sleep(0,1) }; X x = new X(); x.y.i = 2", "cannot auto-create");
@@ -1704,22 +1716,23 @@ public class ClassTests extends BaseTest {
   }
 
   @Test public void cast() {
-    testError("class X {int i}; int i = 3; X x = (X)i", "cannot convert");
+    testError("class X {int i}; int i = 3; X x = (X)i", "cannot cast");
     testError("class X {int i}; def i = 3; X x = (X)i", "cannot be cast to");
-    test("class X {int i}; def a = [i:3]; X x = (X)a; x.i", 3);  // ???
-    test("class X {int i}; Map a = [i:3]; X x = (X)a; x.i", 3);  // ???
+    test("class X {int i}; def a = [i:3]; X x = (X)a; x.i", 3);
+    test("class X {int i}; Map a = [i:3]; X x = (X)a; x.i", 3);
     test("class X {int i=3}; X x = new X(); ((X)x).i", 3);
     test("class X {int i=3}; def x = new X(); ((X)x).i", 3);
     test("class X { class Y { int i = 3 }; def f(){ def y = new Y(); ((Y)y).i }}; def x = new X(); x.f()", 3);
     test("class X { class Y { int i = 3 }; def f(){ def y = new Y(); ((Y)y).i }}; def x = new X(); ((X)x).f()", 3);
     test("class X { class Y extends X { int i = 3 }; def f(){ def y = new Y(); ((Y)y).i }}; def x = new X.Y(); ((X)x).f()", 3);
-    testError("class X {}; class Y {}; X x = new X(); Y y = (Y)x", "cannot convert");
+    testError("class X {}; class Y {}; X x = new X(); Y y = (Y)x", "cannot cast");
     test("class X {def f(){2}}; class Y extends X {def f(){3}}; Y y = new Y(); X x = (X)y; x.f()", 3);
     test("class X {}; class Y extends X {def f(){3}}; X x = new Y(); Y y = (Y)x; y.f()", 3);
     testError("class X {}; class Y {}; def x = new X(); def y = (Y)x", "cannot be cast to");
     test("class X {def f(){2}}; class Y extends X {def f(){3}}; def y = new Y(); def x = (X)y; x.f()", 3);
     test("class X {}; class Y extends X {def f(){3}}; def x = new Y(); def y = (Y)x; y.f()", 3);
     test("class X{int i=3}; X f(){[i:4]}; f().i", 4);
+    test("class X{int i=3}; X f(){[i:4] as X}; f().i", 4);
     testError("class X{}; class Y{}; def x = new Y(); ((X)x)", "cannot be cast to");
   }
 
@@ -1961,10 +1974,10 @@ public class ClassTests extends BaseTest {
     }
     else {
       if (isAsync) {
-        testError("class X{ int i = 3; Y y = null }; class Y{ int i = sleep(0,4) }; X x = null; (x?:new X()).y.i = 5", "detected async");
-        testError("class X{ int i = sleep(0,3); Y y = null }; class Y{int i=sleep(0,4) }; X x = null; (x?:new X()).y.i = 5", "detected async");
-        testError("class X{ int i = sleep(0,3); Y y = null }; class Y{int i=sleep(0,4) }; X x = null; (x?:new X()).\"${'y'}\".i = 5", "detected async");
-        testError("class X{ int i = sleep(0,3); Y y = null }; class Y{int i=sleep(0,4) }; X x = null; (x?:new X()).(sleep(0,'y')).i = 5", "detected async");
+        testError("class X{ int i = 3; Y y = null }; class Y{ int i = sleep(0,4) }; X x = null; (x?:new X()).y.i = 5", "async field");
+        testError("class X{ int i = sleep(0,3); Y y = null }; class Y{int i=sleep(0,4) }; X x = null; (x?:new X()).y.i = 5", "async field");
+        testError("class X{ int i = sleep(0,3); Y y = null }; class Y{int i=sleep(0,4) }; X x = null; (x?:new X()).\"${'y'}\".i = 5", "async field");
+        testError("class X{ int i = sleep(0,3); Y y = null }; class Y{int i=sleep(0,4) }; X x = null; (x?:new X()).(sleep(0,'y')).i = 5", "async field");
       }
     }
     test("class X{ int i = sleep(0,3) }; (null?:new X())?.i = 5", 5);
@@ -1987,7 +2000,7 @@ public class ClassTests extends BaseTest {
     test("class X{int i}; class Y extends X{int j}; var y = [new Y(1,2),new Y(2,3),new Y(3,4)]; X[] x = y; x.map{ it.i }.sum()", 6);
     test("class X{int i}; class Y extends X{int j}; def y = [new Y(1,2),new Y(2,3),new Y(3,4)]; X[] x = (X[])y; x.map{ it.i }.sum()", 6);
     test("class X{int i}; class Y extends X{int j}; def y = [new Y(1,2),new Y(2,3),new Y(3,4)]; X[] x = (Y[])y; x.map{ it.i }.sum()", 6);
-    testError("class X{int i}; class Y extends X{int j}; X[] x = [new X(1),new X(2),new Y(3,4)]; Y[] y = x; y.map{ it.i }.sum()", "cannot convert");
+    testError("class X{int i}; class Y extends X{int j}; X[] x = [new X(1),new X(2),new Y(3,4)]; Y[] y = x; y.map{ it.i }.sum()", "cannot cast");
   }
 
   @Test public void autoCreateArrayFields() {

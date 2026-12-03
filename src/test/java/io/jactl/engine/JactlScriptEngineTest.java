@@ -580,7 +580,7 @@ class JactlScriptEngineTest {
     Predicate<String> classNameLookup = name -> name.contains("NewType");
     engine.put("jactl.allowHostClassLookup", classNameLookup);
     engine.put("x", new NewType("prefix"));
-    assertThrows(() -> engine.eval("x.process(123)"), ScriptException.class, "cannot convert object of type int to String");
+    assertThrows(() -> engine.eval("x.process(123)"), ScriptException.class, "argument type does not match");
   }
   
   @Test void overloadedMethod() throws ScriptException {

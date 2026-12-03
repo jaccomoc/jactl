@@ -317,7 +317,7 @@ public class SwitchTests extends BaseTest {
 
   @Test public void switchOnType() {
     test("switch (1) { int -> 2 }", 2);
-    testError("String x = switch (1) { int -> 2 }", "cannot convert object of type int to string");
+    testError("String x = switch (1) { int -> 2 }", "cannot cast object of type int to string");
     testError("switch (1) { String -> 2 }", "can never match pattern type string");
     testError("switch (1) { String,int -> 2 }", "can never match pattern type string");
     test("def x = 1; switch (x) { String,int -> 2 }", 2);

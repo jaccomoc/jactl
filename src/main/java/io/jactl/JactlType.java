@@ -835,13 +835,17 @@ public class JactlType extends JactlUserDataHolder {
    * Parameter isCast controls whether only strict assignment/cast conversion allowed
    * or whether more general "as" coercion allowed.
    * <p>NOTE: For instance type checks, stricter testing is done during the compile phase 
-   * to detect whether the instance types are compatible. Here we just check if there
+   * to detect whether the instance types are compatible. Here we just check if there is
    * an obvious discrepancy.</p>
    * @param otherType  the type to be converted to
    * @param isCast     true if looking for strict conversion
    * @return true if convertible
    */
   public boolean isConvertibleTo(JactlType otherType, boolean isCast) {
+    return isConvertibleTo(otherType, isCast, false);
+  }
+  
+  private boolean isConvertibleTo(JactlType otherType, boolean isCast, boolean isArrayElem) {
     if (otherType.isBoxedOrUnboxed(BOOLEAN))                                    { return true; }
     if (!isCast) {
       // Even if not normally convertible, when using "as" we support these conversions:
@@ -864,14 +868,24 @@ public class JactlType extends JactlUserDataHolder {
 
     if (this.type == TypeEnum.INSTANCE && otherType.type == TypeEnum.INSTANCE)  { return otherType.isAssignableFrom(this); }
     if (is(CLASS) || otherType.is(CLASS))                                       { return false; }
-    if (is(ANY) || otherType.is(ANY))                                           { return true; }
+    if (is(ANY) || otherType.is(ANY)) {
+      if (!isArrayElem)                                                         { return true; }
+      if (is(ANY) && otherType.isRef())                                         { return true; }
+      if (isRef() && otherType.is(ANY))                                         { return true; }
+    }
     if (isNumeric() && otherType.isNumeric())                                   { return true; }
     if (is(MAP) && otherType.is(INSTANCE))                                      { return true; }
     if (is(MAP,INSTANCE) && otherType.is(MAP,INSTANCE))                         { return true; }
-    if (is(ARRAY) && otherType.is(ARRAY))                                       { return getArrayElemType().isConvertibleTo(otherType.getArrayElemType(), isCast); }
+    if (is(ARRAY) && otherType.is(ARRAY)) {
+      JactlType elemType = getArrayElemType();
+      JactlType otherElemType = otherType.getArrayElemType();
+      if (otherElemType.is(ANY) && elemType.isRef())                            { return true; }
+      if (isCast && (elemType.isPrimitive() || otherElemType.isPrimitive()))    {return elemType.equals(otherElemType); }
+      return elemType.isConvertibleTo(otherElemType, isCast, true);
+    }
     if (is(LIST,ITERATOR,ARRAY) && otherType.is(LIST,ITERATOR,ARRAY))           { return true; }
     if (isBoxedOrUnboxed(otherType))                                            { return true; }
-    if (is(STRING) && otherType.isNumeric())                                    { return true; }  // for single chars --> ascii of char
+    if (is(STRING) && otherType.is(INT,LONG,BYTE) && !isArrayElem)              { return true; }  // for single chars --> ascii of char
     return false;
   }
 

@@ -152,7 +152,7 @@ public class JsonEncoder {
       jactlClass.jsonEncoder.accept(this, obj);
       return;
     }
-    error("toJson() not supported for type " + RuntimeUtils.className(obj));
+    error("toJson() not supported for type " + RuntimeUtils.classNameOf(obj));
   }
 
   private static byte[] hex = new byte[]{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};

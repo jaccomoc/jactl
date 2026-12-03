@@ -303,7 +303,7 @@ public class RuntimeUtils {
       return 0;
     }
 
-    throw new RuntimeError("Cannot compare objects of type " + className(obj1) + " and " + className(obj2), source, offset);
+    throw new RuntimeError("Cannot compare objects of type " + classNameOf(obj1) + " and " + classNameOf(obj2), source, offset);
   }
 
   /**
@@ -349,24 +349,24 @@ public class RuntimeUtils {
         if (right instanceof Number) {
           return repeat(leftString, ((Number) right).intValue(), source, offset);
         }
-        throw new RuntimeError("Right-hand side of string repeat operator must be numeric but found " + className(right), source, offset);
+        throw new RuntimeError("Right-hand side of string repeat operator must be numeric but found " + classNameOf(right), source, offset);
       }
     }
 
     if (left instanceof List) {
       if (operator != PLUS) {
-        throw new RuntimeError("Non-numeric operand for " + originalOperator + " of type " + className(left), source, offset);
+        throw new RuntimeError("Non-numeric operand for " + originalOperator + " of type " + classNameOf(left), source, offset);
       }
       return listAdd((List) left, right, originalOperator == PLUS_EQUAL, source, offset);
     }
 
     if (left instanceof Map) {
       if (operator != PLUS && operator != MINUS) {
-        throw new RuntimeError("Non-numeric operand for " + originalOperator + " of type " + className(left), source, offset);
+        throw new RuntimeError("Non-numeric operand for " + originalOperator + " of type " + classNameOf(left), source, offset);
       }
       if (operator == PLUS) {
         if (!(right instanceof Map)) {
-          throw new RuntimeError("Cannot add " + className(right) + " to Map", source, offset);
+          throw new RuntimeError("Cannot add " + classNameOf(right) + " to Map", source, offset);
         }
         return mapAdd((Map) left, (Map) right, originalOperator == PLUS_EQUAL, source, offset);
       }
@@ -382,7 +382,7 @@ public class RuntimeUtils {
     }
 
     if (operator != PLUS && operator != MINUS) {
-      throw new IllegalStateException("Internal error: unexpected operation '" + operator + "' on types " + className(left) + " and " + className(right));
+      throw new IllegalStateException("Internal error: unexpected operation '" + operator + "' on types " + classNameOf(left) + " and " + classNameOf(right));
     }
 
     // Check for bitwise operations since we don't want to unnecessarily convert to double/BigDecimal...
@@ -695,7 +695,7 @@ public class RuntimeUtils {
     if (obj == null) {
       throw new NullError("Null operand for " + (isLeft ? "left" : "right") + "-hand side of '" + operator + "'", source, offset, captureStackTrace);
     }
-    throw new RuntimeError("Non-numeric operand for " + (isLeft ? "left" : "right") + "-hand side of '" + operator + "': was " + className(obj), source, offset);
+    throw new RuntimeError("Non-numeric operand for " + (isLeft ? "left" : "right") + "-hand side of '" + operator + "': was " + classNameOf(obj), source, offset);
   }
 
   enum OperandType { LEFT, RIGHT, UNARY }
@@ -704,7 +704,7 @@ public class RuntimeUtils {
     if (obj == null) {
       throw new NullError("Null operand for " + operand + operator + "'", source, offset, captureStackTrace);
     }
-    throw new RuntimeError("Operand for " + operand + operator + "' must be int, byte, or long: was " + className(obj), source, offset);
+    throw new RuntimeError("Operand for " + operand + operator + "' must be int, byte, or long: was " + classNameOf(obj), source, offset);
   }
 
   public static final MethodRef BOOLEAN_OP_METHOD = Utils.getMethod(RuntimeUtils.class, "booleanOp", Object.class, Object.class, String.class, String.class, int.class);
@@ -1020,7 +1020,7 @@ public class RuntimeUtils {
   public static Object arithmeticNot(Object obj, boolean captureStackTrace, String source, int offset) {
     if (!(obj instanceof Long) && !(obj instanceof Integer || obj instanceof Byte)) {
       throwBitOperandError(obj, OperandType.UNARY, "~", captureStackTrace, source, offset);
-      throw new RuntimeError("Operand for '~' must be int, byte, or long (not " + className(obj) + ")", source, offset);
+      throw new RuntimeError("Operand for '~' must be int, byte, or long (not " + classNameOf(obj) + ")", source, offset);
     }
 
     if (obj instanceof Integer) { return ~(int)obj;   }
@@ -1036,7 +1036,7 @@ public class RuntimeUtils {
     if (obj instanceof Long)       { return -(long) obj; }
     if (obj instanceof Integer)    { return -(int) obj; }
     if (obj instanceof Byte)       { return (byte)-(byte)obj; }
-    throw new RuntimeError("Type " + className(obj) + " cannot be negated", source, offset);
+    throw new RuntimeError("Type " + classNameOf(obj) + " cannot be negated", source, offset);
   }
 
   public static final MethodRef INC_NUMBER_METHOD = Utils.getMethod(RuntimeUtils.class, "incNumber", Object.class, String.class, boolean.class, String.class, Integer.TYPE);
@@ -1159,7 +1159,7 @@ public class RuntimeUtils {
       ((List)obj2).forEach(result::remove);
       return result;
     }
-    throw new RuntimeError("Cannot subtract object of type " + className(obj2) + " from Map", source, offset);
+    throw new RuntimeError("Cannot subtract object of type " + classNameOf(obj2) + " from Map", source, offset);
   }
   public static final MethodRef MAP_SUBSTRACT_METHOD = Utils.getMethod(RuntimeUtils.class, "mapSubtract", Map.class, Object.class, boolean.class, String.class, int.class);
   
@@ -1470,11 +1470,11 @@ public class RuntimeUtils {
     }
 
     if (value == null) {
-      throw new RuntimeError("No such method '" + field + "' for type " + className(parent), source, offset);
+      throw new RuntimeError("No such method '" + field + "' for type " + classNameOf(parent), source, offset);
     }
 
     if (!(value instanceof JactlMethodHandle)) {
-      throw new RuntimeError("Cannot invoke value of '" + field + "' (type is " + className(value) + ")", source, offset);
+      throw new RuntimeError("Cannot invoke value of '" + field + "' (type is " + classNameOf(value) + ")", source, offset);
     }
 
     try {
@@ -1580,13 +1580,13 @@ public class RuntimeUtils {
 
     String parentString = null;
     if (!(parent instanceof List) && (parentString = castToString(parent)) == null && !parent.getClass().isArray()) {
-      throw new RuntimeError("Invalid parent object type (" + className(parent) + "): expected Map/List" +
+      throw new RuntimeError("Invalid parent object type (" + classNameOf(parent) + "): expected Map/List" +
                              (isDot ? "" : " or String"), source, offset);
     }
 
     // Check that we are doing a list operation
     if (isDot) {
-      throw new RuntimeError("Field access not supported for " + className(parent), source, offset);
+      throw new RuntimeError("Field access not supported for " + classNameOf(parent), source, offset);
     }
     
     int index = arrayIndex(field, source, offset);
@@ -1638,13 +1638,13 @@ public class RuntimeUtils {
 
     String parentString = null;
     if (!(parent instanceof List) && (parentString = castToString(parent)) == null && !(parent instanceof Object[])) {
-      throw new RuntimeError("Invalid parent object type (" + className(parent) + "): expected Map/List" +
+      throw new RuntimeError("Invalid parent object type (" + classNameOf(parent) + "): expected Map/List" +
                              (isDot ? "" : " or String"), source, offset);
     }
 
     // Check that we are doing a list operation
     if (isDot) {
-      throw new RuntimeError("Field access not supported for " + className(parent), source, offset);
+      throw new RuntimeError("Field access not supported for " + classNameOf(parent), source, offset);
     }
 
     // Must be a List or String so field should be an index
@@ -1777,7 +1777,7 @@ public class RuntimeUtils {
     }
     FunctionDescriptor funDesc = descriptor.getMethod(fieldName);
     if (funDesc == null) {
-      throw new RuntimeError("No static method '" + fieldName + "' for class " + className(clss.getName()), source, offset);
+      throw new RuntimeError("No static method '" + fieldName + "' for class " + classNameOf(clss.getName()), source, offset);
     }
     return funDesc.wrapperHandle;
   }
@@ -1866,14 +1866,14 @@ public class RuntimeUtils {
     catch (StringIndexOutOfBoundsException|ArrayIndexOutOfBoundsException e) {
       throw new RuntimeError("Index out of bounds: " + idx, source, offset);
     }
-    throw new IllegalStateException("Internal error: unexpected array type " + className(parent));
+    throw new IllegalStateException("Internal error: unexpected array type " + classNameOf(parent));
   }
 
-  public static Object storeArrayField(Object parent, Object field, Object value, String source, int offset) {
+  public static Object storeArrayField(Object parent, Object field, Object value, String fieldSource, int fieldOffset, String valueSource, int valueOffset) {
     if (!(field instanceof Number)) {
-      throw new RuntimeError("Index must be numeric not " + className(field), source, offset);
+      throw new RuntimeError("Index must be numeric not " + classNameOf(field), fieldSource, fieldOffset);
     }
-    int idx = arrayIndex(field, source, offset);
+    int idx = arrayIndex(field, fieldSource, fieldOffset);
     try {
       if (parent instanceof int[]) {
         int[] arr = (int[])parent;
@@ -1909,12 +1909,12 @@ public class RuntimeUtils {
       }
     }
     catch (ArrayIndexOutOfBoundsException e) {
-      throw new RuntimeError("Index out of bounds: " + idx, source, offset);
+      throw new RuntimeError("Index out of bounds: " + idx, fieldSource, fieldOffset);
     }
     catch (ArrayStoreException|ClassCastException e) {
-      throw new RuntimeError("Cannot store object of type " + className(value) + " in " + className(parent), source, offset);
+      throw new RuntimeError("Cannot store object of type " + classNameOf(value) + " in " + classNameOf(parent), valueSource, valueOffset);
     }
-    throw new IllegalStateException("Internal error: unexpected array type " + className(parent));
+    throw new IllegalStateException("Internal error: unexpected array type " + classNameOf(parent));
   }
 
   /**
@@ -1948,7 +1948,7 @@ public class RuntimeUtils {
               fieldObj._$j$init$$w(null, source, offset, new Object[0]);
             }
             catch (Continuation c) {
-              throw new RuntimeError("Detected async code in field initialiser for " + fieldName + " in type " + parent.getClass().getName(), source, offset);
+              throw new RuntimeError("Detected async field initialiser for " + fieldName + " in type " + parent.getClass().getName(), source, offset);
             }
             classField.set(parent, fieldObj);
             value = fieldObj;
@@ -2019,12 +2019,12 @@ public class RuntimeUtils {
       throw new NullError("Null value for field name", source, offset, captureStackTrace);
     }
     if (!(field instanceof String)) {
-      throw new RuntimeError("Expected String for field name, not " + className(field), source, offset);
+      throw new RuntimeError("Expected String for field name, not " + classNameOf(field), source, offset);
     }
     String fieldName = (String) field;
     Object result    = parent._$j$getFieldsAndMethods().get(fieldName);
     if (result == null) {
-      throw new RuntimeError("No such field '" + fieldName + "' for type " + className(parent), source, offset);
+      throw new RuntimeError("No such field '" + fieldName + "' for type " + classNameOf(parent), source, offset);
     }
     if (result instanceof Field) {
       return (Field) result;
@@ -2063,43 +2063,43 @@ public class RuntimeUtils {
 
   public static final MethodRef STORE_PARENT_FIELD_VALUE_METHOD = Utils.getMethod(RuntimeUtils.class, "storeParentFieldValue", Object.class, Object.class, Object.class, boolean.class, boolean.class, boolean.class, String.class, int.class);
   public static Object storeParentFieldValue(Object parent, Object field, Object value, boolean isDot, boolean returnTypeOfField, boolean captureStackTrace, String source, int offset) {
-    return storeValueParentField(value, parent, field, isDot, returnTypeOfField, captureStackTrace, source, offset);
+    return storeValueParentField(value, parent, field, isDot, returnTypeOfField, captureStackTrace, source, offset, source, offset);
   }
 
-  public static final MethodRef STORE_VALUE_PARENT_FIELD_METHOD = Utils.getMethod(RuntimeUtils.class, "storeValueParentField", Object.class, Object.class, Object.class, boolean.class, boolean.class, String.class, int.class);
-  public static Object storeValueParentField(Object value, Object parent, Object field, boolean isDot, boolean captureStackTrace, String source, int offset) {
-    return storeValueParentField(value, parent, field, isDot, false, captureStackTrace, source, offset);
+  public static final MethodRef STORE_VALUE_PARENT_FIELD_METHOD = Utils.getMethod(RuntimeUtils.class, "storeValueParentField", Object.class, Object.class, Object.class, boolean.class, boolean.class, String.class, int.class, String.class, int.class);
+  public static Object storeValueParentField(Object value, Object parent, Object field, boolean isDot, boolean captureStackTrace, String fieldSource, int fieldOffset, String valueSource, int valueOffset) {
+    return storeValueParentField(value, parent, field, isDot, false, captureStackTrace, fieldSource, fieldOffset, valueSource, valueOffset);
   }
   
-  public static Object storeValueParentField(Object value, Object parent, Object field, boolean isDot, boolean returnTypeOfField, boolean captureStackTrace, String source, int offset) {
+  public static Object storeValueParentField(Object value, Object parent, Object field, boolean isDot, boolean returnTypeOfField, boolean captureStackTrace, String fieldSource, int fieldOffset, String valueSource, int valueOffset) {
     if (parent instanceof Map) {
-      return storeMapField(value, (Map)parent, field, captureStackTrace, source, offset);
+      return storeMapField(value, (Map)parent, field, captureStackTrace, fieldSource, fieldOffset);
     }
 
     if (parent == null) {
-      throw new NullError("Null value for Map/List/Object storing field value", source, offset, captureStackTrace);
+      throw new NullError("Null value for Map/List/Object storing field value", fieldSource, fieldOffset, captureStackTrace);
     }
 
     if (!isDot && parent.getClass().isArray()) {
-      Object storedValue = castTo(parent.getClass().getComponentType(), value, captureStackTrace, source, offset);
-      storeArrayField(parent, field, storedValue, source, offset);
+      Object storedValue = castTo(parent.getClass().getComponentType(), value, captureStackTrace, valueSource, valueOffset);
+      storeArrayField(parent, field, storedValue, fieldSource, fieldOffset, valueSource, valueOffset);
       return returnTypeOfField ? storedValue : value;
     }
 
     if (parent instanceof JactlObject) {
-      return storeInstanceField(parent, field, value, returnTypeOfField, captureStackTrace, source, offset);
+      return storeInstanceField(parent, field, value, returnTypeOfField, captureStackTrace, fieldSource, fieldOffset, valueSource, valueOffset);
     }
 
     if (!(parent instanceof List)) {
-      throw new RuntimeError("Invalid object type (" + className(parent) + ") for storing value: expected Map/List/Array", source, offset);
+      throw new RuntimeError("Invalid object type (" + classNameOf(parent) + ") for storing value: expected Map/List/Array", fieldSource, fieldOffset);
     }
 
     // Check that we are doing a list operation
     if (isDot) {
-      throw new RuntimeError("Field access not supported for object of type " + className(parent), source, offset);
+      throw new RuntimeError("Field access not supported for object of type " + classNameOf(parent), fieldSource, fieldOffset);
     }
 
-    return storeListField((List) parent, field, value, source, offset);
+    return storeListField((List) parent, field, value, fieldSource, fieldOffset);
   }
 
   private static Object storeListField(List parent, Object field, Object value, String source, int offset) {
@@ -2130,27 +2130,27 @@ public class RuntimeUtils {
     }
   }
 
-  private static Object storeInstanceField(Object parent, Object field, Object value, boolean returnTypeOfField, boolean captureStackTrace, String source, int offset) {
+  private static Object storeInstanceField(Object parent, Object field, Object value, boolean returnTypeOfField, boolean captureStackTrace, String fieldSource, int fieldOffset, String valueSource, int valueOffset) {
     String       fieldName     = field.toString();
     JactlObject jactlObj     = (JactlObject) parent;
     Object       fieldOrMethod = jactlObj._$j$getFieldsAndMethods().get(fieldName);
     if (fieldOrMethod == null) {
       if (jactlObj._$j$getStaticFieldsAndMethods().get(fieldName) != null) {
-        throw new RuntimeError("Cannot modify a constant field '" + fieldName + "' of class " + className(parent), source, offset);
+        throw new RuntimeError("Cannot modify a constant field '" + fieldName + "' of class " + classNameOf(parent), fieldSource, fieldOffset);
       }
-      throw new RuntimeError("No such field '" + fieldName + "' for class " + className(parent), source, offset);
+      throw new RuntimeError("No such field '" + fieldName + "' for class " + classNameOf(parent), fieldSource, fieldOffset);
     }
     if (!(fieldOrMethod instanceof Field)) {
-      throw new RuntimeError("Found method " + fieldName + "() for class " + className(parent) + " where field expected", source, offset);
+      throw new RuntimeError("Found method " + fieldName + "() for class " + classNameOf(parent) + " where field expected", fieldSource, fieldOffset);
     }
     try {
       Field fieldRef = (Field) fieldOrMethod;
-      Object storedValue = castTo(fieldRef.getType(), value, captureStackTrace, source, offset);
+      Object storedValue = castTo(fieldRef.getType(), value, captureStackTrace, valueSource, valueOffset);
       fieldRef.set(parent, storedValue);
       return returnTypeOfField ? storedValue : value;
     }
     catch (IllegalAccessException e) {
-      throw new RuntimeError("Cannot modify 'final' field", source, offset);
+      throw new RuntimeError("Cannot modify 'final' field", fieldSource, fieldOffset);
     }
   }
 
@@ -2297,12 +2297,22 @@ public class RuntimeUtils {
 
   public static Object castTo(Class clss, Object value, boolean captureStackTrace, String source, int offset) {
     if (clss.isArray()) {
-      return castToArray(value, clss, captureStackTrace, source, offset);
+      return convertToArray(value, clss, true, captureStackTrace, source, offset);
     }
     FieldType type = classToType.get(clss);
     if (type == null) {
       if (value == null || clss.isAssignableFrom(value.getClass())) {
         return value;
+      }
+      if (value instanceof Map && JactlObject.class.isAssignableFrom(clss)) {
+        try {
+          JactlObject jobj = (JactlObject)clss.newInstance();
+          jobj._$j$initNoAsync(source, offset, new Object[]{value});
+          return jobj;
+        }
+        catch (InstantiationException | IllegalAccessException e) {
+          throw new RuntimeError("Error creating instance of " + className(clss), source, offset, e);
+        }
       }
     }
     else {
@@ -2320,7 +2330,7 @@ public class RuntimeUtils {
         case ANY:      return value;
       }
     }
-    throw new RuntimeError("Cannot convert from " + className(value) + " to type " + clss.getName(), source, offset);
+    throw new RuntimeError("Cannot cast from " + classNameOf(value) + " to type " + className(clss), source, offset);
   }
 
   public static final MethodRef CAST_TO_INT_VALUE_METHOD = Utils.getMethod(RuntimeUtils.class, "castToIntValue", Object.class, boolean.class, String.class, int.class);
@@ -2329,7 +2339,7 @@ public class RuntimeUtils {
     if (obj instanceof Long)    { return (int)(long) obj; }
     if (obj instanceof Byte)    { return (byte)obj; }
     if (obj == null)            { throw new NullError("Null value for int", source, offset, captureStackTrace); }
-    throw new RuntimeError("Must be int or long: cannot cast object of type " + className(obj) + " to int", source, offset);
+    throw new RuntimeError("Must be int or long: cannot cast object of type " + classNameOf(obj) + " to int", source, offset);
   }
 
   public static final MethodRef CAST_TO_LONG_VALUE_METHOD = Utils.getMethod(RuntimeUtils.class, "castToLongValue", Object.class, boolean.class, String.class, int.class);
@@ -2338,7 +2348,7 @@ public class RuntimeUtils {
     if (obj instanceof Integer) { return (int) obj; }
     if (obj instanceof Byte)    { return (byte) obj; }
     if (obj == null)            { throw new NullError("Null value for long", source, offset, captureStackTrace); }
-    throw new RuntimeError("Must be int or long: cannot cast object of type " + className(obj) + " to long", source, offset);
+    throw new RuntimeError("Must be int or long: cannot cast object of type " + classNameOf(obj) + " to long", source, offset);
   }
 
   public static final MethodRef CAST_TO_STRING_METHOD = Utils.getMethod(RuntimeUtils.class, "castToString", Object.class, String.class, int.class);
@@ -2352,7 +2362,7 @@ public class RuntimeUtils {
     if (obj instanceof byte[]) {
       return new String((byte[])obj, StandardCharsets.UTF_8);
     }
-    throw new RuntimeError("Cannot convert object of type " + className(obj) + " to String", source, offset);
+    throw new RuntimeError("Cannot cast object of type " + classNameOf(obj) + " to String", source, offset);
   }
 
   public static final MethodRef CAST_TO_MAP_METHOD = Utils.getMethod(RuntimeUtils.class, "castToMap", Object.class, String.class, int.class);
@@ -2363,7 +2373,10 @@ public class RuntimeUtils {
     if (obj == null) {
       return null;
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to Map", source, offset);
+    if (obj instanceof JactlObject) {
+      return asMap(obj, true, source, offset);
+    }
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to Map", source, offset);
   }
 
   public static final MethodRef CAST_TO_LIST_METHOD = Utils.getMethod(RuntimeUtils.class, "castToList", Object.class, String.class, int.class);
@@ -2372,12 +2385,12 @@ public class RuntimeUtils {
       return (List) obj;
     }
     if (obj instanceof Object[]) {
-      return Arrays.asList((Object[]) obj);
+      return new ArrayList(Arrays.asList((Object[]) obj));
     }
     if (obj == null) {
       return null;
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to List", source, offset);
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to List", source, offset);
   }
 
   public static JactlMethodHandle convertIteratorToList$cHandle = lookupMethod(RuntimeUtils.class, "convertIteratorToList$c", Object.class, Continuation.class);
@@ -2476,9 +2489,9 @@ public class RuntimeUtils {
       return (byte) (value.charAt(0));
     }
     if (obj == null) {
-      throw new NullError("Cannot convert null value to byte", source, offset, captureStackTrace);
+      throw new NullError("Cannot cast null value to byte", source, offset, captureStackTrace);
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to byte", source, offset);
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to byte", source, offset);
   }
 
   public static final MethodRef CAST_TO_INT_METHOD = Utils.getMethod(RuntimeUtils.class, "castToInt", Object.class, boolean.class, String.class, Integer.TYPE);
@@ -2497,9 +2510,9 @@ public class RuntimeUtils {
       return (int) (value.charAt(0));
     }
     if (obj == null) {
-      throw new NullError("Cannot convert null value to int", source, offset, captureStackTrace);
+      throw new NullError("Cannot cast null value to int", source, offset, captureStackTrace);
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to int", source, offset);
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to int", source, offset);
   }
 
   public static Number castToLong(Object obj, boolean captureStackTrace, String source, int offset) {
@@ -2519,7 +2532,7 @@ public class RuntimeUtils {
       return (Number) obj;
     }
     if (obj == null) {
-      throw new NullError("Cannot convert null value to Number", source, offset, captureStackTrace);
+      throw new NullError("Cannot cast null value to Number", source, offset, captureStackTrace);
     }
     if (obj instanceof String) {
       String value = (String)obj;
@@ -2528,7 +2541,7 @@ public class RuntimeUtils {
       }
       return (int) (value.charAt(0));
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to Number", source, offset);
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to Number", source, offset);
   }
 
   public static final MethodRef CAST_TO_DECIMAL_METHOD = Utils.getMethod(RuntimeUtils.class, "castToDecimal", Object.class, String.class, int.class);
@@ -2546,7 +2559,7 @@ public class RuntimeUtils {
       }
       return BigDecimal.valueOf(value.charAt(0));
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to Decimal", source, offset);
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to Decimal", source, offset);
   }
 
   public static final MethodRef CAST_TO_FUNCTION_METHOD = Utils.getMethod(RuntimeUtils.class, "castToFunction", Object.class, boolean.class, String.class, Integer.TYPE);
@@ -2557,7 +2570,7 @@ public class RuntimeUtils {
     if (obj == null) {
       return null;
     }
-    throw new RuntimeError("Object of type " + className(obj) + " cannot be cast to Function", source, offset);
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to Function", source, offset);
   }
 
   public static final MethodRef AS_ARRAY_METHOD = Utils.getMethod(RuntimeUtils.class, "asArray", Object.class, Class.class, boolean.class, String.class, int.class);
@@ -2565,45 +2578,50 @@ public class RuntimeUtils {
     return convertToArray(obj, clss, false, captureStackTrace, source, offset);
   }
 
-  public static final MethodRef CAST_TO_ARRAY_METHOD = Utils.getMethod(RuntimeUtils.class, "castToArray", Object.class, Class.class, boolean.class, String.class, Integer.TYPE);
-  public static Object castToArray(Object obj, Class clss, boolean captureStackTrace, String source, int offset) {
-    return convertToArray(obj, clss, true, captureStackTrace, source, offset);
-  }
-
-  private static Object convertToArray(Object obj, Class clss, boolean isCast, boolean captureStackTrace, String source, int offset) {
+  public static final MethodRef CONVERT_TO_ARRAY_METHOD = Utils.getMethod(RuntimeUtils.class, "convertToArray", Object.class, Class.class, boolean.class, boolean.class, String.class, Integer.TYPE);
+  public static Object convertToArray(Object obj, Class clss, boolean isCast, boolean captureStackTrace, String source, int offset) {
     if (obj == null) {
       return null;
     }
     if (clss.isAssignableFrom(obj.getClass())) {
       return obj;
     }
-    Class  componentType = clss.getComponentType();
+    Class  dstComponentType = clss.getComponentType();
     if (obj instanceof List) {
       List   list = (List)obj;
-      Object arr  = Array.newInstance(componentType, list.size());
+      Object arr  = Array.newInstance(dstComponentType, list.size());
       for (int i = 0; i < list.size(); i++) {
-        Array.set(arr, i, castToType(list.get(i), componentType, isCast, captureStackTrace, source, offset));
+        Array.set(arr, i, castToType(list.get(i), dstComponentType, isCast, captureStackTrace, source, offset));
       }
       return arr;
     }
     if (obj.getClass().isArray()) {
+      Class sourceComponentType = obj.getClass().getComponentType();
+      if (isCast && sourceComponentType.isPrimitive() && dstComponentType.isPrimitive() && !sourceComponentType.equals(dstComponentType)) {
+        throw new RuntimeError("Cannot cast " + RuntimeState.getState().getContext().typeFromClass(sourceComponentType) + "[] to " + RuntimeState.getState().getContext().typeFromClass(dstComponentType) + "[]", source, offset);
+      }
       int    length = Array.getLength(obj);
-      Object arr    = Array.newInstance(componentType, length);
+      Object arr    = Array.newInstance(dstComponentType, length);
       for (int i = 0; i < length; i++) {
-        Array.set(arr, i, castToType(Array.get(obj, i), componentType, isCast, captureStackTrace, source, offset));
+        Array.set(arr, i, castToType(Array.get(obj, i), dstComponentType, isCast, captureStackTrace, source, offset));
       }
       return arr;
     }
-    if (obj instanceof String && componentType == byte.class) {
+    if (obj instanceof String && dstComponentType == byte.class) {
       return ((String)obj).getBytes(StandardCharsets.UTF_8);
     }
-    throw new RuntimeError("Cannot cast from " + className(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
+    throw new RuntimeError("Cannot " + (isCast ? "cast" : "convert") + " from " + classNameOf(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
   }
 
   private static Object castToType(Object obj, Class clss, boolean isCast, boolean captureStackTrace, String source, int offset) {
+    if (isCast) {
+      return castTo(clss, obj, captureStackTrace, source, offset);
+    }
     if (clss.isArray())                        { return convertToArray(obj, clss, isCast, captureStackTrace, source, offset); }
     if (clss.isPrimitive() || clss == BigDecimal.class) {
-      ensureNonNull(obj, captureStackTrace, source, offset);
+      if (obj == null) {
+        throw new NullError("Cannot convert null to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset, captureStackTrace);
+      }
       if (clss == boolean.class)               { return isTruth(obj, false); }
       if (obj instanceof String && ((String)obj).length() == 1) {
         obj = (int)((String)obj).charAt(0);
@@ -2619,13 +2637,13 @@ public class RuntimeUtils {
           return num instanceof Double ? BigDecimal.valueOf((double)num)
                                        : BigDecimal.valueOf(num.longValue());
         }
-        throw new RuntimeError("Incompatible types. Cannot convert " + className(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
+        throw new RuntimeError("Incompatible types. Cannot " + (isCast ? "cast" : "convert") + " " + classNameOf(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
       }
-      throw new RuntimeError("Incompatible types. Cannot convert " + className(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
+      throw new RuntimeError("Incompatible types. Cannot " + (isCast ? "cast" : "convert") + " " + classNameOf(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
     }
     if (!isCast && clss == String.class)       { return toStringOrNull(obj); }
     if (obj == null || clss.isAssignableFrom(obj.getClass())) { return obj; }
-    throw new RuntimeError("Incompatible types. Cannot convert " + className(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
+    return castTo(clss, obj, captureStackTrace, source, offset); 
   }
 
   public static final String CAN_CAST_TO_TYPE = "canCastToType";
@@ -2834,23 +2852,29 @@ public class RuntimeUtils {
     return null;
   }
 
-  public static String className(Object obj) {
-    if (obj == null)                      { return "null"; }
-    if (obj instanceof String)            { return "String"; }
-    if (obj instanceof BigDecimal)        { return "Decimal"; }
-    if (obj instanceof Double)            { return "double"; }
-    if (obj instanceof Long)              { return "long"; }
-    if (obj instanceof Byte)              { return "byte"; }
-    if (obj instanceof Integer)           { return "int"; }
-    if (obj instanceof Boolean)           { return "boolean"; }
-    if (obj instanceof Map)               { return "Map"; }
-    if (obj instanceof List)              { return "List"; }
-    if (obj instanceof JactlIterator)          { return "JactlIterator"; }
-    if (obj instanceof JactlMethodHandle) { return "Function"; }
-    if (obj.getClass().isArray())         { return componentType(obj.getClass().getComponentType()) + "[]"; }
-    if (obj instanceof JactlObject) {
+  public static String className(Class cls) {
+    if (cls == null)                                   { return "null"; }
+    if (cls == String.class)                           { return "String"; }
+    if (cls == BigDecimal.class)                       { return "Decimal"; }
+    if (cls == Double.class)                           { return "double"; }
+    if (cls == double.class)                           { return "double"; }
+    if (cls == Long.class)                             { return "long"; }
+    if (cls == long.class)                             { return "long"; }
+    if (cls == Byte.class)                             { return "byte"; }
+    if (cls == byte.class)                             { return "byte"; }
+    if (cls == Integer.class)                          { return "int"; }
+    if (cls == int.class)                              { return "int"; }
+    if (cls == Boolean.class)                          { return "boolean"; }
+    if (cls == boolean.class)                          { return "boolean"; }
+    if (cls == Object.class)                           { return "Object"; }
+    if (Map.class.isAssignableFrom(cls))               { return "Map"; }
+    if (List.class.isAssignableFrom(cls))              { return "List"; }
+    if (JactlIterator.class.isAssignableFrom(cls))     { return "JactlIterator"; }
+    if (JactlMethodHandle.class.isAssignableFrom(cls)) { return "Function"; }
+    if (cls.isArray())                                 { return className(cls.getComponentType()) + "[]"; }
+    if (JactlObject.class.isAssignableFrom(cls)) {
       try {
-        return (String)obj.getClass().getDeclaredField(Utils.JACTL_PRETTY_NAME_FIELD).get(null);
+        return (String)cls.getDeclaredField(Utils.JACTL_PRETTY_NAME_FIELD).get(null);
       }
       catch (IllegalAccessException | NoSuchFieldException e) {
         throw new IllegalStateException("Internal error: error accessing " + Utils.JACTL_PRETTY_NAME_FIELD, e);
@@ -2858,37 +2882,19 @@ public class RuntimeUtils {
     }
     JactlContext context = RuntimeState.getState().getContext();
     if (context == null) {
-      return obj.getClass().getName();
+      return cls.getName();
     }
-    JactlClassDescriptor desc = context.getRegisteredClasses().getClassDescriptor(obj.getClass());
+    JactlClassDescriptor desc = context.getRegisteredClasses().getClassDescriptor(cls);
     if (desc != null) {
       return desc.getSimpleName();
     }
-    return obj.getClass().getName();
+    return cls.getName();
   }
-
-  private static String componentType(Class clss) {
-    if (clss.equals(Object.class))            { return "Object"; }
-    if (clss.equals(String.class))            { return "String"; }
-    if (clss.equals(BigDecimal.class))        { return "Decimal"; }
-    if (clss.equals(Double.class))            { return "double"; }
-    if (clss.equals(Long.class))              { return "long"; }
-    if (clss.equals(Integer.class))           { return "int"; }
-    if (clss.equals(Boolean.class))           { return "boolean"; }
-    if (clss.equals(Map.class))               { return "Map"; }
-    if (clss.equals(List.class))              { return "List"; }
-    if (clss.equals(JactlIterator.class))          { return "Iterator"; }
-    if (clss.equals(JactlMethodHandle.class)) { return "Function"; }
-    if (clss.isArray())                       { return componentType(clss.getComponentType()) + "[]"; }
-    if (JactlObject.class.isAssignableFrom(clss)) {
-      try {
-        return (String)clss.getDeclaredField(Utils.JACTL_PRETTY_NAME_FIELD).get(null);
-      }
-      catch (IllegalAccessException | NoSuchFieldException e) {
-        throw new IllegalStateException("Internal error: error accessing " + Utils.JACTL_PRETTY_NAME_FIELD, e);
-      }
-    }
-    return clss.getName();
+  
+  public static final String CLASS_NAME_OF = "classNameOf";
+  public static String classNameOf(Object obj) {
+    if (obj == null) { return "null"; }
+    return className(obj.getClass());
   }
 
   private static void ensureNonNull(Object obj, boolean captureStackTrace, String source, int offset) {
@@ -3016,7 +3022,7 @@ public class RuntimeUtils {
     // Handle List, Map, and String
     if (collection instanceof String) {
       if (!(elem instanceof String)) {
-        throw new RuntimeError("Operator '" + (isIn?"in":"!in") + "': Expecting String for left-hand side not " + className(elem), source, offset);
+        throw new RuntimeError("Operator '" + (isIn?"in":"!in") + "': Expecting String for left-hand side not " + classNameOf(elem), source, offset);
       }
       return ((String)collection).contains((String)elem) == isIn;
     }
@@ -3033,7 +3039,7 @@ public class RuntimeUtils {
     if (collection instanceof Map) {
       return ((Map)collection).containsKey(elem) == isIn;
     }
-    throw new RuntimeError("Operator '" + (isIn?"in":"!in") + "': Expecting String/List/Map for right-hand side not " + className(collection), source, offset);
+    throw new RuntimeError("Operator '" + (isIn?"in":"!in") + "': Expecting String/List/Map for right-hand side not " + classNameOf(collection), source, offset);
   }
 
   public static final MethodRef LENGTH_METHOD = Utils.getMethod(RuntimeUtils.class, "length", Object.class, String.class, int.class);
@@ -3042,7 +3048,7 @@ public class RuntimeUtils {
     if (obj instanceof Map)       { return ((Map)obj).size();  }
     if (obj instanceof String)    { return ((String)obj).length(); }
     if (obj.getClass().isArray()) { return Array.getLength(obj); }
-    throw new RuntimeError("Cannot get array length/list size of object of type " + className(obj), source, offset);
+    throw new RuntimeError("Cannot get array length/list size of object of type " + classNameOf(obj), source, offset);
   }
 
   /////////////////////////////////////
@@ -3057,7 +3063,7 @@ public class RuntimeUtils {
   public static byte asByte(Object obj, boolean captureStackTrace, String source, int offset) {
     if (obj == null)              { throw new NullError("Null value cannot be coerced to byte", source, offset, captureStackTrace); }
     if (obj instanceof Number)    { return ((Number)obj).byteValue(); }
-    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to byte", source, offset); }
+    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to byte", source, offset); }
     try {
       return (byte)Integer.parseInt((String)obj);
     }
@@ -3068,7 +3074,7 @@ public class RuntimeUtils {
   public static int asInt(Object obj, boolean captureStackTrace, String source, int offset) {
     if (obj == null)              { throw new NullError("Null value cannot be coerced to int", source, offset, captureStackTrace); }
     if (obj instanceof Number)    { return ((Number)obj).intValue(); }
-    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to int", source, offset); }
+    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to int", source, offset); }
     try {
       return Integer.parseInt((String)obj);
     }
@@ -3079,7 +3085,7 @@ public class RuntimeUtils {
   public static long asLong(Object obj, boolean captureStackTrace, String source, int offset) {
     if (obj == null)              { throw new NullError("Null value cannot be coerced to long", source, offset, captureStackTrace); }
     if (obj instanceof Number)    { return ((Number)obj).longValue(); }
-    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to long", source, offset); }
+    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to long", source, offset); }
     try {
       return Long.parseLong((String)obj);
     }
@@ -3090,7 +3096,7 @@ public class RuntimeUtils {
   public static double asDouble(Object obj, boolean captureStackTrace, String source, int offset) {
     if (obj == null)              { throw new NullError("Null value cannot be coerced to double", source, offset, captureStackTrace); }
     if (obj instanceof Number)    { return ((Number)obj).doubleValue(); }
-    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to double", source, offset); }
+    if (!(obj instanceof String)) { throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to double", source, offset); }
     try {
       return Double.parseDouble((String)obj);
     }
@@ -3108,7 +3114,7 @@ public class RuntimeUtils {
       return BigDecimal.valueOf(((Number)obj).longValue());
     }
     if (!(obj instanceof String)) {
-      throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to Decimal", source, offset);
+      throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to Decimal", source, offset);
     }
     try {
       return new BigDecimal((String)obj);
@@ -3131,7 +3137,7 @@ public class RuntimeUtils {
       return list;
     }
     if (obj instanceof Object[]) {
-      return Arrays.asList((Object[])obj);
+      return new ArrayList(Arrays.asList((Object[])obj));
     }
     if (obj instanceof int[]) {
       int[] arr = (int[])obj;
@@ -3173,7 +3179,7 @@ public class RuntimeUtils {
       }
       return list;
     }
-    throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to List", source, offset);
+    throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to List", source, offset);
   }
 
   public static final MethodRef AS_MAP_METHOD = Utils.getMethod(RuntimeUtils.class, "asMap", Object.class, boolean.class, String.class, int.class);
@@ -3217,7 +3223,7 @@ public class RuntimeUtils {
       });
       return result;
     }
-    throw new RuntimeError("Cannot coerce object of type " + className(obj) + " to Map", source, offset);
+    throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to Map", source, offset);
   }
 
   public static final MethodRef ADD_MAP_ENTRY = Utils.getMethod(RuntimeUtils.class, "addMapEntry", Map.class, Object.class, String.class, int.class);
@@ -3240,7 +3246,7 @@ public class RuntimeUtils {
       value  = length == 2 ? list.get(1) : null;
     }
     else {
-      throw new RuntimeError("Expected Map entry [key,value] but got " + className(elem), source, offset);
+      throw new RuntimeError("Expected Map entry [key,value] but got " + classNameOf(elem), source, offset);
     }
     if (length != 2) {
       throw new RuntimeError("Expected list with [key,value] but got list of " + length + (length == 1 ? " entry" : " entries"), source, offset);
@@ -3392,7 +3398,7 @@ public class RuntimeUtils {
     if (idx == null) {
       throw new RuntimeError("Cannot convert null value to int", source, offset);
     }
-    throw new RuntimeError("Array index must be numeric, not " + className(idx.getClass()), source, offset);
+    throw new RuntimeError("Array index must be numeric, not " + classNameOf(idx.getClass()), source, offset);
   }
 
   public static final MethodRef ARRAY_SIZE_METHOD = Utils.getMethod(RuntimeUtils.class, "arraySize", Object.class, String.class, int.class);
@@ -3407,7 +3413,7 @@ public class RuntimeUtils {
       }
       return (int) lval;
     }
-    throw new RuntimeError("Array index must be numeric, not " + className(idx), source, offset);
+    throw new RuntimeError("Array index must be numeric, not " + classNameOf(idx), source, offset);
   }
 
   public static int arrayIndex(Object idx, Location location) {
@@ -3418,7 +3424,7 @@ public class RuntimeUtils {
       }
       return (int) lval;
     }
-    throw new CompileError("Array index must be numeric, not " + className(idx.getClass()), location);
+    throw new CompileError("Array index must be numeric, not " + classNameOf(idx.getClass()), location);
   }
   
   private static String repeat(String str, int repeat, String source, int offset) {

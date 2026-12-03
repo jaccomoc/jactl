@@ -391,6 +391,9 @@ public class Analyser implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     if (!expr.isField && expr.initialiser != null) {
       expr.couldBeNull = expr.initialiser.couldBeNull && !expr.type.isPrimitive();
     }
+    if (!expr.isField && expr.initialiser != null && !expr.initialiser.isNull() && expr.type.is(INSTANCE)) {
+      asyncIfTypeIsAsync(expr);
+    }
     return null;
   }
 

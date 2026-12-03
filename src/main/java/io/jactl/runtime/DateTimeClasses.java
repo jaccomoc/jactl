@@ -990,10 +990,10 @@ public class DateTimeClasses {
   
   public static Duration durationBetween(String source, int offset, Temporal start, Temporal end) {
     if (!start.isSupported(ChronoUnit.SECONDS)) {
-      throw new RuntimeError("Start of duration cannot be " + RuntimeUtils.className(start) + ": must have resolution of at least seconds", source, offset);
+      throw new RuntimeError("Start of duration cannot be " + RuntimeUtils.classNameOf(start) + ": must have resolution of at least seconds", source, offset);
     }
     if (!end.isSupported(ChronoUnit.SECONDS)) {
-      throw new RuntimeError("End of duration cannot be " + RuntimeUtils.className(start) + ": must have resolution of at least seconds", source, offset);
+      throw new RuntimeError("End of duration cannot be " + RuntimeUtils.classNameOf(start) + ": must have resolution of at least seconds", source, offset);
     }
     try {
       return Duration.between(start, end);
