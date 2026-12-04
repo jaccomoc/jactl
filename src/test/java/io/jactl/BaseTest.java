@@ -61,6 +61,8 @@ public class BaseTest {
   protected JactlEnv           jactlEnv;
   protected long               maxIterations = 1_000_000_000L;
   protected int                maxExecutionTimeMs = 1_000_000;
+  protected int                maxDigits = 10000;
+  protected int                minScale = 10;
   protected boolean            limitsSet = false;
   protected boolean            globalAliases = true;
   
@@ -342,6 +344,8 @@ public class BaseTest {
                                             .maxLoopIterations(maxIterations)
                                             .maxExecutionTime(timeoutMs)
                                             .localAliasesForGlobals(globalAliases)
+                                            .maxDecimalDigits(maxDigits)
+                                            .minScale(minScale)
                                             .build();
     return jactlContext;
   }

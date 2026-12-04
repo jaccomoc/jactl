@@ -19,6 +19,7 @@ package io.jactl;
 
 import io.jactl.runtime.RuntimeUtils;
 
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -1607,7 +1608,7 @@ public class Parser {
    * </pre>
    * Parse expressions (mostly binary operations).
    * We parse based on operator precedence. If we reach highest level of precedence
-   * then we return a primaru().
+   * then we return a primary().
    * We check whether current level of precedence corresponds to the unary ops and
    * return unary() if that is the case.
    * We allow EOL to be treated as whitespace if we are in a bracketed expression
@@ -2145,10 +2146,12 @@ public class Parser {
     Token next = peek();
     switch (next.getType()) {
       case PLUS:          case MINUS:
-      case BYTE_CONST:    case INTEGER_CONST: case TRUE:
-      case DECIMAL_CONST: case DOUBLE_CONST:  case FALSE:
-      case STRING_CONST:  case LONG_CONST:    case NULL:     return literal(previousWasDot);
+      case BYTE_CONST:    case INTEGER_CONST: 
+      case DOUBLE_CONST:  case LONG_CONST: 
+      case TRUE:          case FALSE:
+      case STRING_CONST:  case NULL:                         return literal(previousWasDot);
 
+      case DECIMAL_CONST:                                    return decimalLiteral();
       case SLASH: case SLASH_EQUAL: case EXPR_STRING_START:  return exprString();
       case REGEX_SUBST_START:                                return regexSubstitute();
       case LEFT_BRACE:                                       return mapLiteralOrClosure();
@@ -2239,6 +2242,12 @@ public class Parser {
     return new Expr.Literal(current);
   }
 
+  private Expr.Literal decimalLiteral() {
+    Token current = peek();
+    RuntimeUtils.checkDigits((BigDecimal)current.getValue(), context.maxDecimalDigits, current.getSource(), current.getOffset());
+    return literal();
+  }
+  
   private boolean isLiteral() {
     switch (peek().getType()) {
       case PLUS:          case MINUS:

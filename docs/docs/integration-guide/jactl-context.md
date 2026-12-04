@@ -76,6 +76,20 @@ JactlContext context = JactlContext.create()
                                    .build();
 ```
 
+## maxDecimalDigits(int max)
+
+This allows you to configure the maximum number of digits allowed for `BigDecimal` values to prevent numbers growing
+without bound.
+By default, it is set to the value of the `jactl.maxDecimalDigits` system property which, if not set, defaults 
+to `10000`.
+
+To set it to `1000` instead:
+```java
+JactlContext context = JactlContext.create()
+                                   .maxDecimalDigits(1000)
+                                   .build();
+```
+
 ## environment(JactlEnv env)
 
 The `JactlContext` is also used to configure what runtime execution environment you are using.

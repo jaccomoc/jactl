@@ -288,12 +288,15 @@ public class RegexMatcher implements Checkpointable {
           return Long.parseLong(value);
         }
         catch (NumberFormatException e) {
-          // Too big
-          return value;
+          // Fall through to BigDecimal instead
         }
       }
       try {
-        return new BigDecimal(value);
+        BigDecimal d = new BigDecimal(value);
+        if (RuntimeUtils.digitCount(d) > RuntimeState.getState().getContext().maxDecimalDigits) {
+          return value;
+        }
+        return d;
       }
       catch (NumberFormatException e) {
         return value;

@@ -24,6 +24,7 @@ import org.objectweb.asm.MethodVisitor;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -806,41 +807,140 @@ public class BuiltinFunctions {
   public static Object numberPow(Number num, String source, int offset, Number power) {
     if (num instanceof Byte) { num = ((int)(byte)num) & 0xff; }
     if (power instanceof Byte) { power = ((int)(byte)power) & 0xff; }
-    if (num instanceof BigDecimal && !(power instanceof Double || power instanceof BigDecimal) && power.longValue() >= 0) {
-      try {
-        long exponent = power.longValue();
-        if (exponent > Integer.MAX_VALUE) {
-          throw new RuntimeError("Illegal request: exponent (" + exponent + ") too large", source, offset);
-        }
-        return ((BigDecimal)num).pow((int)exponent);
-      }
-      catch (Exception e) {
-        throw new RuntimeError("Illegal request: raising " + num + " to " + power, source, offset);
+    Number integralResult = null;
+    boolean integral = false;
+    if (num instanceof Integer && power instanceof Integer && power.intValue() >= 0) {
+      integral = true;
+      integralResult = exactPower(num.intValue(), power.intValue());
+      if (integralResult == null) {
+        integralResult = exactPower(num.longValue(), power.longValue());
       }
     }
+    else if ((num instanceof Integer || num instanceof Long) && (power instanceof Integer || power instanceof Long) && power.longValue() >= 0) {
+      integral = true;
+      integralResult = exactPower(num.longValue(), power.longValue());
+    }
+    if (integralResult != null) {
+        return integralResult;
+    }
+    if (num instanceof Double || power instanceof Double) {
+      return doublePower(num, source, offset, power);
+    }
+    if (power instanceof BigDecimal && ((BigDecimal) power).scale() > 0 || power.doubleValue() < 0) {
+      return doublePower(num, source, offset, power);
+    }
+    if (power instanceof BigDecimal) {
+      try {
+        power = ((BigDecimal) power).longValueExact();
+      }
+      catch (ArithmeticException e) {
+        throw new RuntimeError("Exponent too large", source, offset);
+      }
+    }
+    return exactPower(num instanceof BigDecimal ? (BigDecimal)num : BigDecimal.valueOf(num.longValue()), power.longValue(), source, offset);
+  }
+
+  private static double doublePower(Number num, String source, int offset, Number power) {
     double result = Math.pow(num.doubleValue(), power.doubleValue());
     if (Double.isNaN(result)) {
-      throw new RuntimeError("Illegal request: raising " + num + " to " + power, source, offset);
+      throw new RuntimeError("Illegal request", source, offset);
     }
-    if (num instanceof BigDecimal) {
-      return BigDecimal.valueOf(result);
-    }
-    if (num instanceof Double) {
-      return result;
-    }
-    long longResult = (long) result;
-    if ((double)longResult == result) {
-      if (num instanceof Long) {
-        return longResult;
-      }
-      if ((long)(int)longResult == longResult) {
-        return (int)longResult;
-      }
-      return longResult;
+    if (Double.isInfinite(result)) {
+      throw new RuntimeError("Result too large", source, offset);
     }
     return result;
   }
 
+  private static double estimatedPowDigits(BigDecimal n, long p) {
+    if (p == 0) { return 1; }
+    if (n.signum() == 0) { return Math.max((double)n.scale() * p, 0) + 1; }
+    // n is: u * 10^-s
+    // where u is the unscaled value and s is the scale
+    // so n^p is: u^p * 10^(-s * p)
+    // number of digits will be: p * log10(abs(u)) - (s * p)
+    BigInteger u = n.unscaledValue().abs();
+    int bits = u.bitLength();
+    double log10;
+    // if bits <= 1000 we can fit in a double
+    if (bits <= 1000) {
+      log10 = Math.log10(u.doubleValue());
+    }
+    else {
+      // Use the top 64 bits and adjust result - this will be close enough
+      int shift = bits - 64;
+      log10 = Math.log10(u.shiftRight(shift).doubleValue()) + shift * Math.log10(2);
+    }
+    double P = Math.floor(p * log10) + 1;
+    double S = (double)n.scale() * p;
+    return Math.max(P - S, 1) + Math.max(S, 0);
+  }
+  
+  private static final BigDecimal NEGATIVE_ONE = BigDecimal.valueOf(-1);
+  
+  private static Number exactPower(BigDecimal num, long power, String source, int offset) {
+    int maxDecimalDigits = RuntimeState.getState().getContext().maxDecimalDigits;
+    try {
+      double maxDigits = estimatedPowDigits(num, power);
+      if (maxDigits > maxDecimalDigits + 1 || power > 999_999_999) {
+        if (num.compareTo(BigDecimal.ZERO) == 0) { return power == 0 ? BigDecimal.ONE : BigDecimal.ZERO; }
+        if (num.compareTo(BigDecimal.ONE) == 0)  { return BigDecimal.ONE; }
+        if (num.compareTo(NEGATIVE_ONE) == 0)    { return (power & 1) == 0 ? BigDecimal.ONE : NEGATIVE_ONE; }
+        if (maxDigits <= maxDecimalDigits + 1) {
+          throw new RuntimeError("Exponent (" + power + ") too large", source, offset);
+        }
+        throw new RuntimeError("Maximum digits exceeded (> " + maxDecimalDigits + ")", source, offset);
+      }
+      BigDecimal result = num.pow((int)power);
+      RuntimeUtils.checkDigits(result, maxDecimalDigits, source, offset);
+      return result;
+    }
+    catch (ArithmeticException e) {
+      throw new RuntimeError("Maximum digits exceeded (> " + maxDecimalDigits + ")", source, offset);
+    }
+  }
+  
+  private static Number exactPower(long num, long power) {
+    if (num == 0)  { return power == 0 ? 1L : 0L; }
+    if (num == 1)  { return 1L; }
+    if (num == -1) { return (power & 1) == 0 ? 1L : -1L; }
+    if (power >= 64) { return null; } // overflows long value
+    try {
+      long result = 1;
+      while (true) {
+        if ((power & 1) != 0) {
+          result = Math.multiplyExact(result, num);
+        }
+        power >>= 1;
+        if (power == 0) { return result; }
+        num = Math.multiplyExact(num, num);
+      }
+    }
+    catch (ArithmeticException e) {
+      return null;  // overflow
+    }
+  }
+
+  private static Number exactPower(int num, int power) {
+    if (num == 0)  { return power == 0 ? 1 : 0; }
+    if (num == 1)  { return 1; }
+    if (num == -1) { return (power & 1) == 0 ? 1 : -1; }
+    if (power >= 64) { return null; } // overflows long value
+    try {
+      int result = 1;
+      while (true) {
+        if ((power & 1) != 0) {
+          result = Math.multiplyExact(result, num);
+        }
+        power >>= 1;
+        if (power == 0) { return result; }
+        num = Math.multiplyExact(num, num);
+      }
+    }
+    catch (ArithmeticException e) {
+      return null;  // overflow
+    }
+  }
+  
   // = toString
 
   public static String objectToString(Object obj, int indent) { return RuntimeUtils.toString(obj, indent); }

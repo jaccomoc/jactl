@@ -3306,4 +3306,33 @@ class CompilerTests extends BaseTest {
     test("def f(a,b=2,c=3) { [a,b,c] }; f(a:4,b:5)", Utils.listOf(4,5,3));
     test("def f(a,b=2,c=3) { [a,b,c] }; f(a:4,c:5)", Utils.listOf(4,2,5));
   }
+  
+  @Test public void maximumDigits() {
+    maxDigits = 8;
+    minScale = 4;
+    test("1234.5678", "#1234.5678");
+    testError("1234.56789", "maximum digits exceeded");
+    test("1234.0 * 789.0", "#973626.00");
+    test("Decimal x = 1234.0; Decimal y = 789.0; x * y", "#973626.00");
+    test("def x = 1234.0; def y = 789.0; x * y", "#973626.00");
+    testError("12345.0 * 6789.0", "maximum digits exceeded");
+    testError("Decimal x = 12345.0; Decimal y = 6789.0; x * y", "maximum digits exceeded");
+    testError("def x = 12345.0; def y = 6789.0; x * y", "maximum digits exceeded");
+    test("1.0 / 8.0", "#0.125");
+    test("1.0 / 7.0", "#0.1429");
+    test("10000.0 / 7.0", "#01428.5714");
+    testError("100000.0 / 7.0", "maximum digits exceeded");
+    test("10000.0 % 7.1234567", "#5.7902499");
+    test("10000.0 %% 7.1234567", "#5.7902499");
+    test("10000.0 + 7.123", "#10007.123");
+    testError("10000.0 + 7.1234", "maximum digits exceeded");
+    test("100000.0 - 7.123", "#99992.877");
+    testError("100000.0 - 7.12345", "maximum digits exceeded");
+    testError("'1e2000' as Decimal", "maximum digits exceeded");
+    test("'1e2000' =~ /(.*)/n; $1", "1e2000");
+    test("'1e2' =~ /(.*)/n; $1", "#1e2");
+    testError("class X { Decimal d }; X.fromJson('{\"d\":1e2147483647}').d", "exceeds maximum digits");
+    testError("class X { def d }; X.fromJson('{\"d\":1e2147483647}').d", "exceeds maximum digits");
+    testError("'1e2147483647'.fromJson()", "exceeds maximum digits");
+  }
 }

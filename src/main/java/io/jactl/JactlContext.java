@@ -90,6 +90,7 @@ public class JactlContext {
   boolean restore    = false;
 
   public int     minScale           = Utils.DEFAULT_MIN_SCALE;
+  public int     maxDecimalDigits   = Utils.DEFAULT_MAX_DECIMAL_DIGITS;
 
   // In repl mode top level vars are stored in the globals map and their type
   // is tracked here. We also allow redefinitions of existing vars.
@@ -241,6 +242,13 @@ public class JactlContext {
      * @return this JactlContextBuilder
      */
     public JactlContextBuilder minScale(int scale)               { minScale           = scale;   return this; }
+
+    /**
+     * Set the maximum digits for Decimal values.
+     * @param maxDigits  the maximum number of digits
+     * @return this JactlContextBuilder
+     */
+    public JactlContextBuilder maxDecimalDigits(int maxDigits)  { maxDecimalDigits    = maxDigits;   return this; }
 
     /**
      * The name of the Java package into which Jactl classes will be compiled.

@@ -105,7 +105,9 @@ public class Utils {
   public static final String SUPER_VAR         = "super";
   public static final String UNDERSCORE_VAR    = "_";
   public static final String TO_STRING         = "toString";
-  public static final int    DEFAULT_MIN_SCALE = 10;
+  
+  public static final int    DEFAULT_MIN_SCALE          = Integer.getInteger("jactl.minScale", 10);
+  public static final int    DEFAULT_MAX_DECIMAL_DIGITS = Integer.getInteger("jactl.maxDecimalDigits", 10000);
 
   public static final char   REGEX_GLOBAL           = 'g';
   public static final char   REGEX_CASE_INSENSITIVE = 'i';

@@ -212,9 +212,27 @@ public class RuntimeUtils {
       default:
         throw new IllegalStateException("Internal error: operator " + operator + " not supported for decimals");
     }
+    checkDigits(result, source, offset);
     return result;
   }
 
+  public static long digitCount(BigDecimal number) {
+    long precision = number.precision();
+    long scale = number.scale();
+    return Math.max(precision - scale, 1) + Math.max(scale, 0);
+  }
+  
+  public static void checkDigits(BigDecimal n, String source, int offset) {
+    int maxDecimalDigits = RuntimeState.getState().getContext().maxDecimalDigits;
+    checkDigits(n, maxDecimalDigits, source, offset);
+  }
+  
+  public static void checkDigits(BigDecimal n, int maxDecimalDigits, String source, int offset) {
+    if (digitCount(n) > maxDecimalDigits) {
+      throw new RuntimeError("Maximum digits exceeded (> " + maxDecimalDigits + ")", source, offset);
+    }
+  }
+  
   public static final MethodRef CALCULATE_AVERAGE = Utils.getMethod(RuntimeUtils.class, "calculateAverage", Object.class, long.class, String.class, int.class);
   public static BigDecimal calculateAverage(Object value, long count, String source, int offset) {
     if (count == 0) {
@@ -3135,15 +3153,21 @@ public class RuntimeUtils {
     if (obj instanceof BigDecimal) { return (BigDecimal)obj; }
     if (obj instanceof Number) {
       if (obj instanceof Double) {
-        return BigDecimal.valueOf(((Number) obj).doubleValue());
+        BigDecimal d = BigDecimal.valueOf(((Number) obj).doubleValue());
+        checkDigits(d, source, offset);
+        return d;
       }
-      return BigDecimal.valueOf(((Number)obj).longValue());
+      BigDecimal d = BigDecimal.valueOf(((Number)obj).longValue());
+      checkDigits(d, source, offset);
+      return d;
     }
     if (!(obj instanceof String)) {
       throw new RuntimeError("Cannot coerce object of type " + classNameOf(obj) + " to Decimal", source, offset);
     }
     try {
-      return new BigDecimal((String)obj);
+      BigDecimal d = new BigDecimal((String)obj);
+      checkDigits(d, source, offset);
+      return d;
     }
     catch (NumberFormatException e) { throw new RuntimeError("String value is not a valid Decimal", source, offset); }
   }

@@ -307,6 +307,10 @@ public class JsonDecoder {
       if (decimal.compareTo(decimalLongMinValue) == 0) {
         return Long.MIN_VALUE;
       }
+      int maxDecimalDigits = RuntimeState.getState().getContext().maxDecimalDigits;
+      if (RuntimeUtils.digitCount(decimal) > maxDecimalDigits) {
+        error("Number exceeds maximum digits (> " + maxDecimalDigits + ")");
+      }
       return decimal;
     }
     catch (NumberFormatException e) {
@@ -575,7 +579,7 @@ public class JsonDecoder {
     }
     Number num = decodeNumber(c);
     if (num instanceof BigDecimal) {
-      return (BigDecimal) num;
+      return (BigDecimal)num;
     }
     return BigDecimal.valueOf(num.longValue());
   }
