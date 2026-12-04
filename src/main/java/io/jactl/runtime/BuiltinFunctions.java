@@ -1841,12 +1841,15 @@ public class BuiltinFunctions {
   public static int stringLength(String str) { return str.length();  }
 
   // = toLowerCase
-  public static String stringToLowerCase(String str, int length) {
+  public static String stringToLowerCase(String str, String source, int offset, int length) {
     if (length < 0) {
+      if (length < -str.length()) {
+        throw new RuntimeError("String index out of range: " + length, source, offset);
+      }
       // Allow offset from end of string
       length += str.length();
     }
-    if (length < 0 || length >= str.length()) {
+    if (length >= str.length()) {
       return str.toLowerCase();
     }
     if (length == 0) {
@@ -1856,12 +1859,15 @@ public class BuiltinFunctions {
   }
 
   // = toUpperCase
-  public static String stringToUpperCase(String str, int length) {
+  public static String stringToUpperCase(String str, String source, int offset, int length) {
     if (length < 0) {
+      if (length < -str.length()) {
+        throw new RuntimeError("String index out of range: " + length, source, offset);
+      }
       // Allow offset from end of string
       length += str.length();
     }
-    if (length < 0 || length >= str.length()) {
+    if (length >= str.length()) {
       return str.toUpperCase();
     }
     if (length == 0) {
@@ -1872,14 +1878,17 @@ public class BuiltinFunctions {
 
   // = substring
   public static String stringSubstring(String str, String source, int offset, int start, int end) {
+    if (start < 0) {
+      start += str.length();
+    }
+    if (end < 0) {
+      if (end < -str.length()) {
+        throw new RuntimeError("Substring error: String index out of range: " + end, source, offset); 
+      }
+      end += str.length();
+    }
     try {
-      if (start < 0) {
-        start += str.length();
-      }
-      if (end < 0) {
-        end += str.length();
-      }
-      if (end < 0 || end == Integer.MAX_VALUE) {
+      if (end == Integer.MAX_VALUE) {
         return str.substring(start);
       }
       return str.substring(start, end);

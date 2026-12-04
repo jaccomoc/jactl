@@ -554,6 +554,10 @@ public class BuiltinFunctionTests extends BaseTest {
     test("def x  = ''; x.toLowerCase(1)", "");
     testError("def x = []; x.toLowerCase()", "no such method");
     test("'AbC.D_eF'.toLowerCase()", "abc.d_ef");
+    test("'ABCDEF'.toLowerCase(-1)", "abcdeF");
+    test("'ABCDEF'.toLowerCase(-5)", "aBCDEF");
+    test("'ABCDEF'.toLowerCase(-6)", "ABCDEF");
+    testError("'ABCDEF'.toLowerCase(-7)", "string index out of range");
 
     test("'abc'.toUpperCase()", "ABC");
     test("'abc'.toUpperCase(1)", "Abc");
@@ -575,6 +579,9 @@ public class BuiltinFunctionTests extends BaseTest {
     test("def x  = ''; x.toUpperCase(1)", "");
     testError("def x = []; x.toUpperCase()", "no such method");
     test("'AbC.D_eF'.toUpperCase()", "ABC.D_EF");
+    test("'abcdef'.toUpperCase(-1)", "ABCDEf");
+    test("'abcdef'.toUpperCase(-6)", "abcdef");
+    testError("'abcdef'.toUpperCase(-7)", "string index out of range");
   }
 
   @Test
@@ -632,6 +639,8 @@ public class BuiltinFunctionTests extends BaseTest {
     testError("def x = /a${'bc'}def/; def f = x.substring; f(2,7)", "StringIndexOutOfBounds");
     testError("'abc1234'.substring(-4,0)", "StringIndexOutOfBounds");
     testError("'abc1234'.substring(-4,1)", "StringIndexOutOfBounds");
+    testError("'abcdef'.substring(1,-7)", "string index out of range");
+    testError("'abcdef'.substring(1,-10)", "string index out of range");
   }
 
   @Test public void join() {
