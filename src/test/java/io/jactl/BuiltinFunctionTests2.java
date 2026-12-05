@@ -894,6 +894,11 @@ public class BuiltinFunctionTests2 extends BaseTest {
     test("1.map{ it }.toString()", "[0]");
     test("1.map{ sleep(0,it) } as String", "[0]");
     test("1.map{ sleep(0,it) }.toString()", "[0]");
+    test("def x = ['abc']; [x,x].toString()", "[['abc'], ['abc']]");
+    test("def x = ['abc']; [[x],[x]].toString()", "[[['abc']], [['abc']]]");
+    test("def x = ['abc'] as String[]; [x,x].toString()", "[['abc'], ['abc']]");
+    test("def x = [1] as int[]; [x,x].toString()", "[[1], [1]]");
+    test("def x = [[1]] as int[][]; [x,x].toString()", "[[[1]], [[1]]]");
   }
 
   @Test public void toJson() {

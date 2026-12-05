@@ -1247,11 +1247,11 @@ public class RuntimeUtils {
     if (obj == null) {
       return "null";
     }
-    return doToString(obj, new HashSet<>(), "", 0);
+    return doToString(obj, Collections.newSetFromMap(new IdentityHashMap<>()), "", 0);
   }
 
   public static String toString(Object obj, int indent) {
-    return doToString(obj, new HashSet<>(), "", indent);
+    return doToString(obj, Collections.newSetFromMap(new IdentityHashMap<>()), "", indent);
   }
 
   public static String _toString(Object obj) {
@@ -1278,14 +1278,15 @@ public class RuntimeUtils {
       return "Iterator";
     }
 
-    if (obj instanceof List || obj instanceof Map || obj instanceof JactlObject || obj.getClass().isArray()) {
+    if (obj instanceof List || obj instanceof Map || obj instanceof JactlObject || obj instanceof Object[]) {
       // If we have already visited this object then we have a circular reference so to avoid infinite recursion
       // we output "<CIRCULAR_REF>"
-      if (previousObjects != null && !previousObjects.add(System.identityHashCode(obj))) {
+      if (previousObjects != null && !previousObjects.add(obj)) {
         return "<CIRCULAR_REF>";
       }
     }
 
+    Object originalObj = obj;
     if (obj instanceof Object[]) {
       obj = Arrays.asList((Object[]) obj);
     }
@@ -1377,7 +1378,7 @@ public class RuntimeUtils {
     }
     finally {
       if (previousObjects != null) {
-        previousObjects.remove(System.identityHashCode(obj));
+        previousObjects.remove(originalObj);
       }
     }
 
