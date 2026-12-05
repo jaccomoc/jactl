@@ -4629,10 +4629,10 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       return null;
     }
     expect(1);
-    if (peek().is(ANY,STRING)) {
+    if (peek().is(ANY)) {
       loadConst(!insideTryCatchNullError());
       loadLocation(location);
-      invokeMethod(RuntimeUtils.CAST_TO_NUMBER_METHOD);
+      invokeMethod(RuntimeUtils.CAST_TO_DOUBLE_METHOD);
       invokeMethod(NUMBER_DOUBLE_VALUE_METHOD);
     }
     else if (peek().is(BYTE,BYTE.boxed())) {

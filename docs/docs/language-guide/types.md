@@ -173,11 +173,23 @@ If you need to get the Unicode number for a given character you can cast the sin
 (int)'a'   // result is 97
 ```
 
-To convert back from a Unicode number to a single character string use the `asChar` method that exists for int values:
+:::note
+Some code points are represented by 2 Java chars so `(int)` will return a single value even though the string
+is actually 2 chars long:
+```groovy
+String s = '😀'
+s.size()             // 2
+(int)s               // 0x1f600
+s[0] + s[1]          // '😀'
+```
+:::
+
+To convert back from a Unicode number to a string use the `asChar` method that exists for int values:
 ```groovy
 97.asChar()        // result is 'a'
 def x = (int)'X'   // result is 88
 x.asChar()         // result is 'X'
+0x1f600.asChar()   // result is '😀' 
 ```
 
 ### String Operators

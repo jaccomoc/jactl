@@ -1389,17 +1389,20 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
     if (expr.expr.type.is(STRING) && expr.type.is(BYTE,INT)) {
       if (expr.expr.isConst && expr.expr.constValue instanceof String) {
         String value = (String) expr.expr.constValue;
-        if (value.length() != 1) {
+        int codePoint = Utils.codePoint(value);
+        if (codePoint == -1) {
           error((value.isEmpty() ? "Empty String" : "String with multiple chars") + " cannot be cast to int", expr.location);
         }
         else {
           expr.isConst = true;
-          int charVal = value.charAt(0);
           if (expr.type.is(INT)) {
-            expr.constValue = charVal;
+            expr.constValue = codePoint;
           }
           else {
-            expr.constValue = (byte) charVal;
+            if (codePoint > 255) {
+              error("String with multiple bytes cannot be cast to byte", expr.location);
+            }
+            expr.constValue = (byte) codePoint;
           }
         }
       }
@@ -1410,8 +1413,10 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
     checkTypeConversion(expr.expr, expr.castType, true, expr.location);
 
     if (expr.expr.isConst && expr.castType.isSimple()) {
-      expr.isConst = true;
-      expr.constValue = castToType(expr.expr.constValue, expr.castType, expr.location);
+      if (errors.isEmpty()) {
+        expr.isConst = true;
+        expr.constValue = castToType(expr.expr.constValue, expr.castType, expr.location);
+      }
     }
 
     // We have a cast so our type is the type we are casting to
@@ -1818,7 +1823,7 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
       if (str.isEmpty()) {
         error("Empty string cannot be cast to " + to, location);
       }
-      else if (str.length() > 1) {
+      else if (Utils.codePoint(str) == -1) {
         error("String with multiple chars cannot be cast to " + to, location);
       }
     }

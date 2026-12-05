@@ -1213,7 +1213,7 @@ public class ListMapArrayTests extends BaseTest {
     test("double[] a = new double[10]; def i = 0; a[i] = 3; a[i]", 3D);
     test("double[] a = new double[10]; def i = -1; a[i] = 3; a[i]", 3D);
     testError("double[] a = new double[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast");
-    test("def a = new double[10]; def i = -1; def x = 'a'; a[i] = x; a[i]", 97D);
+    testError("def a = new double[10]; def i = -1; def x = 'a'; a[i] = x; a[i]", "cannot be cast");
     testError("def a = new double[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast");
     test("def x = 3L; double[] a = new double[10]; def i = 0; a[i] = x; a[i]", 3D);
     test("def x = 3L; double[] a = new double[10]; def i = -1; a[i] = x; a[i]", 3D);
@@ -1366,7 +1366,7 @@ public class ListMapArrayTests extends BaseTest {
     test("Decimal[] a = new Decimal[10]; def i = 0; a[i] = 3.456; a[i]", "#3.456");
     test("Decimal[] a = new Decimal[10]; def i = -1; a[i] = 3.456; a[i]", "#3.456");
     testError("Decimal[] a = new Decimal[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast");
-    test("def a = new Decimal[10]; def i = -1; def x = 'a'; a[i] = x; a[i]", "#97");
+    testError("def a = new Decimal[10]; def i = -1; def x = 'a'; a[i] = x; a[i]", "cannot be cast");
     testError("def a = new Decimal[10]; def i = -1; def x = 'abc'; a[i] = x; a[i]", "cannot be cast");
     test("def x = 3L; Decimal[] a = new Decimal[10]; def i = 0; a[i] = x; a[i]", "#3");
     test("def x = 3L; Decimal[] a = new Decimal[10]; def i = -1; a[i] = x; a[i]", "#3");

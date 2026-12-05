@@ -715,8 +715,7 @@ public class BuiltinFunctionTests extends BaseTest {
     testError("def f = ['a','b'].map{sleep(0,it)+sleep(0,it)}.join; f(separatorx:':')", "no such parameter");
   }
 
-  @Test
-  public void asChar() {
+  @Test public void asChar() {
     test("((byte)97).asChar()", "a");
     test("97.asChar()", "a");
     test("def f = 97.asChar; f()", "a");
@@ -729,6 +728,28 @@ public class BuiltinFunctionTests extends BaseTest {
     testError("def x = 'a'; x.asChar()", "no such method");
     testError("1L.asChar()", "no such method");
     testError("def x = 1L; x.asChar()", "no such method");
+    test("0x1F600.asChar()", "😀");
+    test("String s = '😀'; s.size()", 2);
+    test("String s = '😀'; s[0] + s[1]", "😀");
+    test("0x1F600.asChar() == '😀'", true);
+    testError("-1.asChar()", "invalid");
+    test("(int)'😀'", 0x1f600);
+    test("(long)'😀'", 0x1f600L);
+    test("def s = '😀'; (int)s", 0x1f600);
+    test("def s = '😀'; (long)s", 0x1f600L);
+    testError("(byte)'😀'", "cannot be cast");
+    testError("def s = '😀'; (byte)s", "cannot be cast");
+    testError("(double)'😀'", "cannot cast");
+    testError("def s = '😀'; (double)s", "cannot be cast");
+    testError("(Decimal)'😀'", "cannot cast");
+    testError("(byte)'😀'", "cannot be cast");
+    test("(int)(0x1F600.asChar())", 0x1f600);
+    testError("(byte)(0x1F600.asChar())", "multiple chars cannot be cast");
+    test("int[] x = ['a', '😀']; x.size()", 2);
+    test("long[] x = ['a', '😀']; x.size()", 2);
+    test("def x = ['a', '😀']; (x as int[]).size()", 2);
+    test("def x = ['a', '😀']; (x as long[]).size()", 2);
+    testError("def x = ['a', '😀']; (x as byte[]).size()", "cannot convert");
   }
 
   @Test

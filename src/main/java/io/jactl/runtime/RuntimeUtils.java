@@ -2524,10 +2524,11 @@ public class RuntimeUtils {
     }
     if (obj instanceof String) {
       String value = (String) obj;
-      if (value.length() != 1) {
+      int codePoint = Utils.codePoint(value);
+      if (codePoint == -1) {
         throw new RuntimeError((value.isEmpty() ? "Empty String" : "String with multiple chars") + " cannot be cast to int", source, offset);
       }
-      return (int) (value.charAt(0));
+      return codePoint;
     }
     if (obj == null) {
       throw new NullError("Cannot cast null value to int", source, offset, captureStackTrace);
@@ -2539,8 +2540,18 @@ public class RuntimeUtils {
     return castToNumber(obj, captureStackTrace, source, offset).longValue();
   }
 
+  public static final MethodRef CAST_TO_DOUBLE_METHOD = Utils.getMethod(RuntimeUtils.class, "castToDouble", Object.class, boolean.class, String.class, Integer.TYPE);
   public static Number castToDouble(Object obj, boolean captureStackTrace, String source, int offset) {
-    return castToNumber(obj, captureStackTrace, source, offset).doubleValue();
+    if (obj instanceof Byte) {
+      return (double)(((int)(byte)obj) & 0xff);
+    }
+    if (obj instanceof Number) {
+      return ((Number)obj).doubleValue();
+    }
+    if (obj == null) {
+      throw new NullError("Cannot cast null value to double", source, offset, captureStackTrace);
+    }
+    throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to double", source, offset);
   }
 
   public static final MethodRef CAST_TO_NUMBER_METHOD = Utils.getMethod(RuntimeUtils.class, "castToNumber", Object.class, boolean.class, String.class, Integer.TYPE);
@@ -2556,10 +2567,11 @@ public class RuntimeUtils {
     }
     if (obj instanceof String) {
       String value = (String)obj;
-      if (value.length() != 1) {
+      int codePoint = Utils.codePoint(value);
+      if (codePoint == -1) {
         throw new RuntimeError((value.isEmpty() ? "Empty String" : "String with multiple chars") + " cannot be cast to number", source, offset);
       }
-      return (int) (value.charAt(0));
+      return codePoint;
     }
     throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to Number", source, offset);
   }
@@ -2571,13 +2583,6 @@ public class RuntimeUtils {
     }
     if (obj == null) {
       return null;
-    }
-    if (obj instanceof String) {
-      String value = (String)obj;
-      if (value.length() != 1) {
-        throw new RuntimeError((value.isEmpty() ? "Empty String" : "String with multiple chars") + " cannot be cast to Decimal", source, offset);
-      }
-      return BigDecimal.valueOf(value.charAt(0));
     }
     throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to Decimal", source, offset);
   }
@@ -2643,8 +2648,11 @@ public class RuntimeUtils {
         throw new NullError("Cannot convert null to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset, captureStackTrace);
       }
       if (clss == boolean.class)               { return isTruth(obj, false); }
-      if (obj instanceof String && ((String)obj).length() == 1) {
-        obj = (int)((String)obj).charAt(0);
+      if (obj instanceof String) {
+        int codePoint = Utils.codePoint((String) obj);
+        if (!(codePoint == -1 || clss == byte.class && codePoint > 255)) {
+          obj = codePoint;
+        }
       }
       if (obj instanceof Number) {
         Number num = (Number)obj;

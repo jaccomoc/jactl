@@ -743,7 +743,14 @@ public class BuiltinFunctions {
   public static BigDecimal decimalAbs(BigDecimal n) { return n.abs(); }
 
   // = asChar
-  public static String intAsChar(int c) { return String.valueOf((char)c); }
+  public static String intAsChar(int c, String source, int offset) {
+    try {
+      return String.valueOf(Character.toChars(c));
+    }
+    catch (IllegalArgumentException e) {
+      throw new RuntimeError("Invalid Unicode code point: " + c, source, offset);
+    }
+  }
   public static String byteAsChar(byte c) { return String.valueOf((char)c); }
 
   // = toBase

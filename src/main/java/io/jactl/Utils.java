@@ -1511,4 +1511,14 @@ public class Utils {
     mv.visitMethodInsn(INVOKESPECIAL, "io/jactl/runtime/RuntimeError", "<init>", "(Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;)V", false);
     mv.visitInsn(ATHROW);
   }
+  
+  public static int codePoint(String s) {
+    if (s.length() == 1) {
+      return s.charAt(0);
+    }
+    if (s.length() == 2 && Character.isSurrogatePair(s.charAt(0), s.charAt(1))) {
+      return s.codePointAt(0);
+    }
+    return -1;
+  }
 }
