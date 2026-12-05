@@ -3654,4 +3654,10 @@ public class RuntimeUtils {
   public static MethodRef getGlobalVarMethod(JactlType type) {
     return GLOBAL_VAR_METHODS.get(type);
   }
+  
+  public static final MethodRef CHECK_HOST_CLASS = Utils.getMethod(RuntimeUtils.class, "checkHostClass", Object.class, String.class, int.class);
+  public static void checkHostClass(Object obj, String source, int offset) {
+    if (obj == null) { return; }
+    RuntimeState.getState().getContext().checkHostClass(obj.getClass(), source, offset);
+  }
 }

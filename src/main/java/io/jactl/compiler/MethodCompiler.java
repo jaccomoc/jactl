@@ -6003,6 +6003,12 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     if (method == null) {
       invokeMethod(RuntimeUtils.GET_GLOBAL_OTHER);
       if (create && !varDecl.type.is(ANY)) {
+        if (varDecl.type.isHostClass()) {
+          // Need to make sure that if object is a subclass that it is allowed
+          dupVal();
+          loadLocation(varDecl.location);
+          invokeMethod(RuntimeUtils.CHECK_HOST_CLASS);
+        }
         tryCatch(ClassCastException.class, false,
                  () -> Utils.checkCast(mv, varDecl.type),
                  () -> throwError("Global variable " + varName + " not of type " + varDecl.type.toString(), methodFunDecl.location));
@@ -6043,6 +6049,12 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       }
       else {
         invokeMethod(method);
+      }
+      if (varDecl.type.isHostClass()) {
+        // Need to make sure that if object is a subclass that it is allowed
+        dupVal();
+        loadLocation(varDecl.location);
+        invokeMethod(RuntimeUtils.CHECK_HOST_CLASS);
       }
       //unbox(varDecl);
       if (slot != -1) {

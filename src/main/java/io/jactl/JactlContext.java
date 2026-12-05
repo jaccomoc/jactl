@@ -800,13 +800,7 @@ public class JactlContext {
   }
 
   public JactlMethodHandle lookupStaticWrapperForHostClass(Class<?> parentClass, String methodName, String source, int offset) {
-    if (!allowHostAccess) {
-      throw new RuntimeError("Access to host classes not allowed (see allowHostAccess flag). Class is " + parentClass.getName(), source, offset);
-    }
-    if (allowHostClassLookup == null || !allowHostClassLookup.test(parentClass.getName())) {
-      // Class is not an allowed class
-      throw new RuntimeError("Host class " + parentClass.getName() + " is not an allowed class (see allowHostClassLookup option)", source, offset);
-    }
+    checkHostClass(parentClass, source, offset);
     Map<String, HostClassMethodInvoker> methodsMap = staticHostMethods.computeIfAbsent(parentClass, clss -> new HashMap<>());
     HostClassMethodInvoker              invoker    = methodsMap.get(methodName);
     if (invoker == null) {
@@ -816,7 +810,17 @@ public class JactlContext {
     };
     return invoker.getWrapperHandle();
   }
-  
+
+  public void checkHostClass(Class<?> parentClass, String source, int offset) {
+    if (!allowHostAccess) {
+      throw new RuntimeError("Access to host classes not allowed (see allowHostAccess flag). Class is " + parentClass.getName(), source, offset);
+    }
+    if (allowHostClassLookup == null || !allowHostClassLookup.test(parentClass.getName())) {
+      // Class is not an allowed class
+      throw new RuntimeError("Host class " + parentClass.getName() + " is not an allowed class (see allowHostClassLookup option)", source, offset);
+    }
+  }
+
   private HostClassMethodInvoker findMatchingMethod(Class<?> parentClass, String methodName, List<JactlType> argTypes, String source, int offset) {
     AtomicBoolean   multipleMethods = new AtomicBoolean(false);
     Method          method          = findMatchingMethod(parentClass, methodName, argTypes, false, msg -> { throw new RuntimeError(msg, source, offset); }, multipleMethods);

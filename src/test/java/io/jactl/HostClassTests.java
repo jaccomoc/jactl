@@ -401,4 +401,42 @@ public class HostClassTests extends BaseTest {
     test("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process2(null); x.process2(1,2)", "prefix: 1: 2");
     testError("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process2([a:1],2)", "could not find public method");
   }
+
+  private static Object evalTyped(JactlContext ctx, String script, Class<?> declared, Object value) {
+    return Jactl.compileScript(script, new HashMap() {{ put("x", Jactl.type(declared)); }}, ctx)
+                .eval(new HashMap() {{ put("x", value); }});
+  }
+
+  private static void assertNotAllowed(Runnable r) {
+    try { 
+      r.run();
+      fail("Expected error");
+    }
+    catch (RuntimeException e) {
+      assertTrue(e.getMessage().contains("not allowed") || e.getMessage().contains("not an allowed class"), e.getMessage());
+    }
+  }
+
+  public static class DisallowedSubType extends NewType {
+    public DisallowedSubType(String prefix) { super(prefix); }
+    @Override public String process(String x) { return "DisallowedSubType ran: " + x; }
+  }
+
+  @Test public void typedGlobalDisallowedRuntimeSubclass() {
+    for (Pair<Boolean, Boolean> indyAliasedGlobals : new Pair[]{Pair.of(true, true), Pair.of(true, false), Pair.of(false, false), Pair.of(false, true)}) {
+      boolean indy    = indyAliasedGlobals.first;
+      boolean aliases = indyAliasedGlobals.second;
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.equals(NewType.class.getName()) || n.equals(NewBaseType.class.getName()) || n.equals(NewInterface.class.getName()))
+                                     .localAliasesForGlobals(aliases)
+                                     .build();
+      assertEquals("pre: abc", evalTyped(ctx, "x.process('abc')", NewType.class, new NewType("pre")));
+      assertNotAllowed(() -> evalTyped(ctx, "x.process('abc')", Object.class, new DisallowedSubType("pre")));
+      assertNotAllowed(() -> evalTyped(ctx, "x.process('abc')", NewType.class, new DisallowedSubType("pre")));
+      assertNotAllowed(() -> evalTyped(ctx, "x.process('abc')", NewInterface.class, new DisallowedSubType("pre")));
+      assertNotAllowed(() -> evalTyped(ctx, "x.process2('abc')", NewType.class, new DisallowedSubType("pre")));
+      assertNotAllowed(() -> evalTyped(ctx, "def y = x; y.process('abc')", NewType.class, new DisallowedSubType("pre")));
+      assertNotAllowed(() -> evalTyped(ctx, "def f = x.process; f('abc')", NewType.class, new DisallowedSubType("pre")));
+    }
+  }
 }
