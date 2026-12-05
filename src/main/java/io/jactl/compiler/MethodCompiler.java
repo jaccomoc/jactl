@@ -1572,7 +1572,10 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         }
         expect(1);
         box();
-        if (expr.type.is(ARRAY)) {
+        if (expr.type.is(ANY)) {
+          // Nothing to do
+        }
+        else if (expr.type.is(ARRAY)) {
           loadConst(expr.type);
           loadConst(!insideTryCatchNullError());
           loadLocation(expr.location);

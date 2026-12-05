@@ -2085,6 +2085,8 @@ public class CompilerTests2 extends BaseTest {
   }
 
   @Test public void asType() {
+    test("true as Object", true);
+    test("true as def", true);
     testError("true as byte", "cannot coerce");
     testError("true as int", "cannot coerce");
     testError("(int)true", "cannot cast");
@@ -2256,6 +2258,8 @@ public class CompilerTests2 extends BaseTest {
     test("def x = [97,98,99] as byte[]; x as String", "abc");
 
     test("def x = 1 as long\n[x,x].sum()\n", 2L);
+    test("int[] a = [0]; def b = a as def; b[0]", 0); 
+    test("int[] a = [0]; def b = a as Object; b[0]", 0); 
   }
 
   @Test public void inOperator() {
