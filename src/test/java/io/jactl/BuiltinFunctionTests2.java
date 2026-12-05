@@ -553,6 +553,11 @@ public class BuiltinFunctionTests2 extends BaseTest {
     testError("def f = sprintf; f()", "missing mandatory argument");
     testError("sprintf(format:'%s%d',args:['x','a'])", "bad format string");
     test("def b = (byte)200; sprintf('%d', b)", "200");
+    testError("sprintf(null, 1)", "null");
+    testError("def f = null; sprintf(f, 1)", "null");
+    testError("String f = null; sprintf(f, 1)", "null");
+    testError("sprintf(format:null, args:[1])", "null");
+    test("def v = [f:null]; eval('sprintf(f, 1)', v); v.'$error' != null", true);
   }
 
   @Test public void asNum() {

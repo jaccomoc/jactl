@@ -727,6 +727,13 @@ public class JactlContext {
     return typeFromClass(clss, getRegisteredClasses(), defaultType, this);
   }
 
+  public JactlType typeFromObject(Object obj) {
+    if (obj == null) {
+      return ANY;
+    }
+    return typeFromClass(obj.getClass(), this);
+  }
+
   public JactlType typeFromClass(Class<?> clss) {
     return typeFromClass(clss, getRegisteredClasses(), ANY, this);
   }
@@ -780,7 +787,7 @@ public class JactlContext {
     Map<String, HostClassMethodInvoker> methodsMap = hostMethods.computeIfAbsent(parentClass, clss -> new HashMap<>());
     HostClassMethodInvoker              invoker    = methodsMap.get(field);
     // Check that cached method matches arg types if there were multiple matches originally
-    List<JactlType> argTypes = args == null ? null : Arrays.stream(args).map(a -> this.typeFromClass(a.getClass())).collect(Collectors.toList());
+    List<JactlType> argTypes = args == null ? null : Arrays.stream(args).map(a -> this.typeFromObject(a)).collect(Collectors.toList());
     if (invoker != null && invoker.isMultipleMethods() && (argTypes == null || !paramsMatchArgs(invoker.method.getParameterTypes(), argTypes, false))) {
       invoker = null;
     }
@@ -855,11 +862,15 @@ public class JactlContext {
     List<Method> methods = Arrays.stream(objClass.getMethods())
                                  .filter(m -> m.getName().equals(methodName))
                                  .filter(m -> !mustBeStatic || Modifier.isStatic(m.getModifiers()))
-                                 .filter(m -> argTypes == null || m.getParameterCount() == argTypes.size())
                                  .collect(Collectors.toList());
 
-    // Find method that matches on name and arg types
     multipleMethods.set(methods.size() > 1);
+
+    methods = methods.stream()
+                     .filter(m -> argTypes == null || m.getParameterCount() == argTypes.size())
+                     .collect(Collectors.toList());
+
+    // Find method that matches on name and arg types
     if (multipleMethods.get()) {
       if (argTypes == null) {
         errorHandler.accept("Multiple methods named " + methodName + " found in class " + objClass.getName());
@@ -898,7 +909,7 @@ public class JactlContext {
         errorHandler.accept("Multiple methods named '" + methodName + "' with compatible parameter types found class " + objClass.getName());
       }
       if (methods.isEmpty()) {
-        errorHandler.accept("Multiple methods named '" + methodName + "' in class " + objClass.getName() + " but none match argument types");
+        errorHandler.accept("Could not find " + (mustBeStatic ? "static " : "") + "public method named '" + methodName + "' in class " + objClass.getName() + " with matching argument types");
       }
     }
     else if (methods.size() == 1) {

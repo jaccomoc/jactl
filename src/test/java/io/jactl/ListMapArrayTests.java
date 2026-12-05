@@ -1422,6 +1422,12 @@ public class ListMapArrayTests extends BaseTest {
     test("var a = new Decimal[1];  a[0] = 3; var x = a[0]; x instanceof Decimal", true);
     test("([1.0,-2.0,3] as Decimal[]).toString()", "[1.0, -2.0, 3]");
     test("([[1],[-2],[3.0]] as Decimal[][]).toString()", "[[1], [-2], [3.0]]");
+    test("Decimal[] a = new Decimal[2]; a[1] = null; a[1]", null);
+    test("def a = new Decimal[2]; a[1] = null; a[1]", null);
+    test("Decimal[] a = new Decimal[2]; def da = a; da[1] = null; da[1]", null);
+    test("def a = new Decimal[2]; a[0] = null; a[0]", null);
+    test("def a = new Decimal[2]; a[0] = 1.5; a[0] = null; a[0]", null);
+    test("Decimal[] a = [1.0, 2.0]; def da = a; da[0] = null; a.size()", 2);
   }
 
   @Test public void booleanArrays() {

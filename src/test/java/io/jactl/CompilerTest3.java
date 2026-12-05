@@ -61,6 +61,11 @@ public class CompilerTest3 extends BaseTest {
     test("['[1,2]','[3]'].map{ eval(it,[:]) }", Utils.listOf(Utils.listOf(1, 2), Utils.listOf(3)));
     test("['[1,2]','[3]'].map{ sleep(0,it) }.map{ eval(it,[:]) }", Utils.listOf(Utils.listOf(1, 2), Utils.listOf(3)));
     test("eval('x + y', [x:1,y:2]); def m = [y:2]; eval('x + y', m); m.'$error' =~ /reference to missing variable 'x'/i", true);
+    test("eval(null)", null);
+    testError("eval(123, [:])", "eval expects a string");
+    test("def code = null; def v = [:]; eval(code, v)", null);
+    test("def v = [:]; eval(null, v)", null);
+    test("def code = null; eval(code)", null);
   }
 
   @Test

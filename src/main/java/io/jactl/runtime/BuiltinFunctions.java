@@ -676,6 +676,9 @@ public class BuiltinFunctions {
 
   // = sprintf
   public static String sprintf(String source, int offset, String format, Object... args) {
+    if (format == null) {
+      throw new NullError("Null value for format string in sprintf()", source, offset);
+    }
     // We check for byte values and convert to unsigned
     for (int i = 0; i < args.length; i++) {
       Object arg = args[i];

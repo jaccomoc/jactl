@@ -385,4 +385,20 @@ public class HostClassTests extends BaseTest {
     JactlScript script = Jactl.compileScript("x.process('abc')", new HashMap() {{ put("x", Jactl.type(NewType.class)); }}, ctx);
     assertEquals("pre: abc", script.eval(new HashMap() {{ put("x", new NewType("pre")); }}));
   }
+
+  @Test public void hostMethodNullArg() {
+    skipCheckpointTests = true;
+    allowHostAccess = true;
+    allowHostClassLookup = n -> n.startsWith("io.jactl.HostClassTests");
+    globals.put("bindingVar", new NewType("prefix"));
+    test("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process(null)", "prefix: null");
+    test("bindingVar.process(null)", "prefix: null");
+    test("def y = bindingVar; y.process(null)", "prefix: null");
+    testError("def y = bindingVar; def m = [:]; y.processMap(null)", "NullPointerException");
+    test("def y = bindingVar; y.listMethod(null)", null);
+    test("def y = bindingVar; y.process2(null)", "prefix: null");
+    testError("def y = bindingVar; y.process2(null, 1)", "cannot cast null value to int");
+    test("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process2(null); x.process2(1,2)", "prefix: 1: 2");
+    testError("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process2([a:1],2)", "could not find public method");
+  }
 }

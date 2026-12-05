@@ -1902,10 +1902,10 @@ public class RuntimeUtils {
       }
       if (parent instanceof BigDecimal[]) {
         BigDecimal[] arr = (BigDecimal[])parent;
-        BigDecimal result;
+        BigDecimal result = null;
         if      (value instanceof BigDecimal) { result = (BigDecimal)value; }
         else if (value instanceof Double)     { result = BigDecimal.valueOf((double)value); }
-        else                                  { result = BigDecimal.valueOf(((Number)value).longValue()); }
+        else if (value != null)               { result = BigDecimal.valueOf(((Number)value).longValue()); }
         return arr[idx >= 0 ? idx : idx + arr.length] = result;
       }
       if (parent instanceof Object[]) {
@@ -3354,6 +3354,9 @@ public class RuntimeUtils {
   public static Object evalScript(Continuation c, String code, Map bindings, ClassLoader classLoader) {
     if (c != null) {
       return c.getResult();
+    }
+    if (code == null) {
+      return null;
     }
     try {
       bindings = bindings == null ? new LinkedHashMap() : bindings;
