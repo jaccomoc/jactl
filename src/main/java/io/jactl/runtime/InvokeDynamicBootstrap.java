@@ -642,43 +642,48 @@ public class InvokeDynamicBootstrap {
   private static final MethodHandle IDENTITY = MethodHandles.identity(Object.class);
   
   private static MethodHandle getFilter(Object arg, Class<?> argType, Class<?> paramType, boolean isPrimitive) {
-    if (arg == null && isPrimitive) {
-      return null;
+    if (arg == null) {
+      // Allow nulls to pass straight through unless we have a primitive or a method handle
+      return isPrimitive || paramType == JactlMethodHandle.class ? null : IDENTITY;
     }
     if (argType == paramType || paramType.isAssignableFrom(argType)) {
       return IDENTITY;
     }
-    if (arg != null && Number.class.isAssignableFrom(paramType)) {
-      if (Number.class.isAssignableFrom(argType)) {
-        // If widening then no need to do anything since asType() takes care of this
-        Integer prank = NUMERIC_RANK.get(paramType);
-        Integer arank = NUMERIC_RANK.get(argType);
-        if (prank == null || arank == null) {
-          return null;
-        }
-        // If automatic promotion will work
-        if (prank > 0 && arank > 0 && prank >= arank) {
-          if (argType == Byte.class) {
-            return isPrimitive ? BYTE_PROMOTION.get(paramType) : null; 
-          }
-          return IDENTITY;
-        }
-        return NUMERIC_FILTERS.get(paramType);
-      }
-      else {
+    MethodHandle filter = null;
+    if (Number.class.isAssignableFrom(paramType)) {
+      if (!Number.class.isAssignableFrom(argType)) {
         // We don't have a compatible conversion
         return null;
       }
+      
+      // If widening then no need to do anything since asType() takes care of this
+      Integer prank = NUMERIC_RANK.get(paramType);
+      Integer arank = NUMERIC_RANK.get(argType);
+      if (prank == null || arank == null) {
+        return null;
+      }
+      // If automatic promotion will work
+      if (prank > 0 && arank > 0 && prank >= arank) {
+        if (argType == Byte.class) { filter = BYTE_PROMOTION.get(paramType); }
+        else if (isPrimitive)      { return IDENTITY; }                          // asType already unboxes and widens where necessary
+        else                       { filter = NUMERIC_FILTERS.get(paramType); }  // Integer -> Long needs explicit conversion
+      }
+      else {
+        filter = NUMERIC_FILTERS.get(paramType);
+      }
     }
     else if (paramType == Boolean.class) {
-      return IS_TRUTH;
+      filter = IS_TRUTH;
     }
-    else if (arg != null || paramType == JactlMethodHandle.class) {
+
+    if (filter == null) {
       // Arg type is not compatible or we don't have a coercion we can do
       // here so use wrapper function
       return null;
     }
-    return IDENTITY;
+    
+    // Filters produce primitives so if param is boxed we need to box result
+    return isPrimitive ? filter : filter.asType(filter.type().changeReturnType(paramType));
   }
   
   private static final WrongMethodTypeException WRONG_METHOD_TYPE_EXCEPTION = new WrongMethodTypeException();

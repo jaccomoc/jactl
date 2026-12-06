@@ -2302,7 +2302,7 @@ public class RuntimeUtils {
     FUNCTION;
   }
 
-  private static Map<Class, FieldType> classToType = Utils.mapOf(
+  private static final Map<Class, FieldType> classToType = Utils.mapOf(
     boolean.class, FieldType.BOOLEAN,
     byte.class, FieldType.BYTE,
     int.class, FieldType.INT,
@@ -2315,12 +2315,24 @@ public class RuntimeUtils {
     JactlMethodHandle.class, FieldType.FUNCTION,
     JactlObject.class, FieldType.ANY
   );
+  
+  private static final Map<Class,Class> unboxedTypes = Utils.mapOf(
+    Boolean.class, boolean.class,
+    Byte.class,    byte.class,
+    Integer.class, int.class,
+    Long.class,    long.class,
+    Double.class,  double.class);
 
   public static Object castTo(Class clss, Object value, boolean captureStackTrace, String source, int offset) {
+    boolean isPrimitive = clss.isPrimitive();
+    if (!isPrimitive && value == null) {
+      return null;
+    }
     if (clss.isArray()) {
       return convertToArray(value, clss, true, captureStackTrace, source, offset);
     }
-    FieldType type = classToType.get(clss);
+    Class unboxed = unboxedTypes.getOrDefault(clss, clss);
+    FieldType type = classToType.get(unboxed);
     if (type == null) {
       if (value == null || clss.isAssignableFrom(value.getClass())) {
         return value;
@@ -2338,17 +2350,23 @@ public class RuntimeUtils {
     }
     else {
       switch (type) {
-        case BOOLEAN:  return isTruth(value, false);
-        case BYTE:     return castToByte(value, captureStackTrace, source, offset);
-        case INT:      return castToInt(value, captureStackTrace, source, offset);
-        case LONG:     return castToLong(value, captureStackTrace, source, offset);
-        case DOUBLE:   return castToDouble(value, captureStackTrace, source, offset);
         case DECIMAL:  return castToDecimal(value, source, offset);
         case STRING:   return castToString(value, source, offset);
         case MAP:      return castToMap(value, source, offset);
         case LIST:     return castToList(value, source, offset);
         case FUNCTION: return castToFunction(value, captureStackTrace, source, offset);
         case ANY:      return value;
+      }
+      if (value == null && type != FieldType.BOOLEAN) {
+        throw new NullError("Cannot cast null value to " + className(clss), source, offset);
+      }
+      switch (type) {
+        case BOOLEAN:  return isTruth(value, false);
+        case BYTE:     return castToByte(value, captureStackTrace, source, offset);
+        case INT:      return castToInt(value, captureStackTrace, source, offset);
+        case LONG:     return castToLong(value, captureStackTrace, source, offset);
+        case DOUBLE:   return castToDouble(value, captureStackTrace, source, offset);
+        default: throw new IllegalStateException("Internal error: unexpected type " + type.name());
       }
     }
     throw new RuntimeError("Cannot cast from " + classNameOf(value) + " to type " + className(clss), source, offset);

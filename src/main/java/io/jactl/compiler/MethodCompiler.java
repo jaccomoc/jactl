@@ -4374,14 +4374,13 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     if (type.equals(stackType)) {
       return null;
     }
-    if (type.isBoxedOrUnboxed(BOOLEAN)) { return convertToBoolean(); }   // null is valid for boolean conversion
-    if (type.isPrimitive() && !stackType.isPrimitive() && couldBeNull && couldBeNull(expr)) {
+    if (type.isPrimitive() && !type.is(BOOLEAN) && !stackType.isPrimitive() && couldBeNull && couldBeNull(expr)) {
       if (expr.isNull()) {
         error("Cannot convert null value to " + type, location);
       }
       throwIfNull("Cannot convert null value to " + type, location);
     }
-    if (type.isBoxed() && type.unboxed().isNumeric() && !stackType.is(ANY)) {
+    if (type.isBoxed()) {
       if (stackType.isPrimitive()) {
         convertTo(type.unboxed(), expr, false, location);
         box();
@@ -4396,6 +4395,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       return null;
     }
     switch (type.getType()) {
+      case BOOLEAN:    return convertToBoolean();
       case BYTE:       return convertToByte(location);
       case INT:        return convertToInt(location);
       case LONG:       return convertToLong(location);

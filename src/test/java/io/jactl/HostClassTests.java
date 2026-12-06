@@ -343,6 +343,8 @@ public class HostClassTests extends BaseTest {
     test("import io.jactl.HostClassTests.NewType; NewType n = new NewType('xxx'); n.listMethod3(1,2,3)", Utils.listOf(1,2,3));
     test("import io.jactl.HostClassTests.NewType; NewType n = new NewType('xxx'); def f = n.listMethod3; f(1,2,3)", Utils.listOf(1,2,3));
     test("import io.jactl.HostClassTests.NewType; NewType n = new NewType('xxx'); def f = n.listMethod3; f([1,2,3])", Utils.listOf(1,2,3));
+    test("import io.jactl.HostClassTests.NewType; NewType n = new NewType('xxx'); n.process2(1L,2)", "xxx: 1: 2");
+    test("import io.jactl.HostClassTests.NewType; NewType n = new NewType('xxx'); def x = n; x.process2(1L,2)", "xxx: 1: 2");
   }
   
   @Test public void javaTypes() {
@@ -437,6 +439,52 @@ public class HostClassTests extends BaseTest {
       assertNotAllowed(() -> evalTyped(ctx, "x.process2('abc')", NewType.class, new DisallowedSubType("pre")));
       assertNotAllowed(() -> evalTyped(ctx, "def y = x; y.process('abc')", NewType.class, new DisallowedSubType("pre")));
       assertNotAllowed(() -> evalTyped(ctx, "def f = x.process; f('abc')", NewType.class, new DisallowedSubType("pre")));
+    }
+  }
+  
+  public static class BoxedType {
+    public String unboxedI(int i)            { return "unboxedI(" + i + ")"; }
+    public String boxedI(Integer i)          { return "boxedI(" + i + ")"; }
+    public String boxedL(Long l)             { return "boxedL(" + l + ")"; }
+    public String boxedD(Double d)           { return "boxedD(" + d + ")"; }
+    public String unboxedB(boolean b)        { return "unboxedB(" + b + ")"; }
+    public String boxedB(Boolean b)          { return "boxedB(" + b + ")"; }
+    public String boxed2(Integer i, Long l)  { return "boxed2(" + i + "," + l + ")"; }
+    public Boolean retNullBool()             { return null; }
+    public Integer retNullInt()              { return null; }
+  }
+
+  @Test public void typedGlobalBoxedParams() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests"))
+                                     .checkClasses(true)
+                                     .build();
+      BoxedType b = new BoxedType();
+      assertEquals("unboxedB(true)", evalTyped(ctx, "x.unboxedB(true)", BoxedType.class, b));
+      assertEquals("boxedB(true)",   evalTyped(ctx, "x.boxedB(true)", BoxedType.class, b));
+      assertEquals("boxedB(false)",  evalTyped(ctx, "boolean f = false; x.boxedB(f)", BoxedType.class, b));
+      assertEquals("boxedI(null)",   evalTyped(ctx, "x.boxedI(null)", BoxedType.class, b));
+      assertEquals("boxedB(null)",   evalTyped(ctx, "x.boxedB(null)", BoxedType.class, b));
+      assertEquals("boxedI(null)",   evalTyped(ctx, "def n = null; x.boxedI(n)", BoxedType.class, b));
+      assertEquals("boxedI(3)",      evalTyped(ctx, "x.boxedI(3)", BoxedType.class, b));
+      assertEquals("boxedI(4)",      evalTyped(ctx, "int i = 4; x.boxedI(i)", BoxedType.class, b));
+      assertEquals("boxedL(3)",      evalTyped(ctx, "x.boxedL(3)", BoxedType.class, b));
+      assertEquals("boxedD(1.5)",    evalTyped(ctx, "x.boxedD(1.5D)", BoxedType.class, b));
+      assertEquals("boxed2(1,2)",    evalTyped(ctx, "x.boxed2(1, 2L)", BoxedType.class, b));
+      assertEquals("boxedI(3)",      evalTyped(ctx, "def y = x; y.boxedI(3)", BoxedType.class, b));
+      assertEquals(null,             evalTyped(ctx, "x.retNullInt()", BoxedType.class, b));
+      assertEquals("n",              evalTyped(ctx, "x.retNullBool() ? 'y' : 'n'", BoxedType.class, b));
+      assertEquals("boxedI(123)",    evalTyped(ctx, "x.boxedI(123L)",  BoxedType.class, b));
+      assertEquals("unboxedI(123)",    evalTyped(ctx, "def y = x ; y.unboxedI(123L)",  BoxedType.class, b));
+      assertEquals("boxedI(123)",    evalTyped(ctx, "def y = x ; y.boxedI(123L)",  BoxedType.class, b));
+      try {
+        evalTyped(ctx, "x.retNullInt() + 1", BoxedType.class, b);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        assertTrue(e.getMessage().toLowerCase().contains("null"), e.getMessage());
+      }
     }
   }
 }
