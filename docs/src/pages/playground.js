@@ -1,4 +1,4 @@
-import React, {useState, useCallback, useMemo, useRef} from 'react';
+import React, {useState, useCallback, useEffect, useMemo, useRef} from 'react';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import BrowserOnly from '@docusaurus/BrowserOnly';
@@ -109,7 +109,7 @@ export default function Playground() {
   const codeRef = useRef(code);
   codeRef.current = code;
 
-  const run = useCallback(async () => {
+  const runScript = useCallback(async (script) => {
     if (runningRef.current) return;
     runningRef.current = true;
     setOut({status: 'running'});
@@ -117,7 +117,7 @@ export default function Playground() {
       const resp = await fetch(`${apiUrl}/run`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({script: codeRef.current}),
+        body: JSON.stringify({script}),
       });
       if (!resp.ok) {
         let msg = `Server returned ${resp.status}`;
@@ -146,6 +146,24 @@ export default function Playground() {
       runningRef.current = false;
     }
   }, [apiUrl]);
+
+  const run = useCallback(() => runScript(codeRef.current), [runScript]);
+
+  // Support links such as /playground?script=println%201%2B2&run=true so that
+  // code snippets elsewhere can link straight to the playground.
+  //   script - the script to load into the editor (URL-encoded)
+  //   run    - if 'true' (or '1'), run the script immediately after loading
+  // Read on the client only (after mount) so static rendering is unaffected.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const script = params.get('script');
+    if (script === null) return;
+    setCode(script);
+    const runParam = params.get('run');
+    if (script.trim() && (runParam === 'true' || runParam === '1')) {
+      runScript(script);
+    }
+  }, [runScript]);
 
   const loadExample = useCallback((e) => {
     const ex = EXAMPLES.find((x) => x.label === e.target.value);
