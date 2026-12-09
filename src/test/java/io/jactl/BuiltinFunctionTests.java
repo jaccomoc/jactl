@@ -752,6 +752,73 @@ public class BuiltinFunctionTests extends BaseTest {
     testError("def x = ['a', '😀']; (x as byte[]).size()", "cannot convert");
   }
 
+  @Test public void trim() {
+    test("'\u0000'.trim()", "");
+    test("''.trim()", "");
+    test("'\\r\\n\\t'.trim()", "");
+    test("'   '.trim()", "");
+    testError("String x = null; x.trim()", "null object");
+    test("String x; x.trim()", "");
+    test("'abc'.trim()", "abc");
+    test("'abc  '.trim()", "abc");
+    test("'  abc  '.trim()", "abc");
+    test("'  abc'.trim()", "abc");
+    test("String x = 'abc  '; x.trim()", "abc");
+    test("String x = 'a b c  '; x.trim()", "a b c");
+    test("String x = '  abc  '; x.trim()", "abc");
+    test("String x = '  abc'; x.trim()", "abc");
+    test("String x = '  a\tbc'; def f = x.trim; f()", "a\tbc");
+    test("def x = 'abc  '; x.trim()", "abc");
+    test("def x = '  abc  '; x.trim()", "abc");
+    test("def x = '  abc'; x.trim()", "abc");
+    test("def x = '  abc'; def f = x.trim; f()", "abc");
+    test("def x = '  a b\\tc'; def f = x.trim; f()", "a b\tc");
+  }
+  
+  @Test public void trimStart() {
+    test("'\u0000'.trimStart()", "");
+    test("'\\t\\r\\n'.trimStart()", "");
+    test("''.trimStart()", "");
+    test("'   '.trimStart()", "");
+    testError("String x = null; x.trimStart()", "null object");
+    test("String x; x.trimStart()", "");
+    test("'abc'.trimStart()", "abc");
+    test("'abc  '.trimStart()", "abc  ");
+    test("'  abc  '.trimStart()", "abc  ");
+    test("'  abc'.trimStart()", "abc");
+    test("String x = 'abc  '; x.trimStart()", "abc  ");
+    test("String x = '\\r\\t\\nabc  '; x.trimStart()", "abc  ");
+    test("String x = '  abc  '; x.trimStart()", "abc  ");
+    test("String x = '  abc'; x.trimStart()", "abc");
+    test("String x = '  abc'; def f = x.trimStart; f()", "abc");
+    test("def x = 'abc  '; x.trimStart()", "abc  ");
+    test("def x = '  abc  '; x.trimStart()", "abc  ");
+    test("def x = '  abc'; x.trimStart()", "abc");
+    test("def x = '  a\\tb\\rc'; def f = x.trimStart; f()", "a\tb\rc");
+  }
+  
+  @Test public void trimEnd() {
+    test("'\u0000'.trimEnd()", "");
+    test("'\\r \\t \\n '.trimEnd()", "");
+    test("''.trimEnd()", "");
+    test("'   '.trimEnd()", "");
+    testError("String x = null; x.trimEnd()", "null object");
+    test("String x; x.trimEnd()", "");
+    test("'abc'.trimEnd()", "abc");
+    test("'abc  '.trimEnd()", "abc");
+    test("'  abc  '.trimEnd()", "  abc");
+    test("'  abc'.trimEnd()", "  abc");
+    test("String x = 'abc  '; x.trimEnd()", "abc");
+    test("String x = '  abc  '; x.trimEnd()", "  abc");
+    test("String x = '  abc'; x.trimEnd()", "  abc");
+    test("String x = 'abc'; x.trimEnd()", "abc");
+    test("String x = '  abc  '; def f = x.trimEnd; f()", "  abc");
+    test("def x = 'abc  '; x.trimEnd()", "abc");
+    test("def x = '  abc'; x.trimEnd()", "  abc");
+    test("def x = '  abc  '; x.trimEnd()", "  abc");
+    test("def x = '  a\\tbc\\t\\r\\n'; def f = x.trimEnd; f()", "  a\tbc");
+  }
+  
   @Test
   public void className() {
     test("((byte)1).className()", "byte");

@@ -70,6 +70,9 @@ String toLowerCase()
 String toLowerCase(int count)
 String toUpperCase()
 String toUpperCase(int count)
+String trim()
+String trimEnd()
+String trimStart()
 ```
 
 ## Number Methods

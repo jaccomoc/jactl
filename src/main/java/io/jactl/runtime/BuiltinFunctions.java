@@ -377,6 +377,21 @@ public class BuiltinFunctions {
            .impl(Json.class, Utils.JACTL_FROM_JSON)
            .register();
 
+      Jactl.method(STRING)
+           .name("trim")
+           .impl(BuiltinFunctions.class, "stringTrim")
+           .register();
+      
+      Jactl.method(STRING)
+           .name("trimStart")
+           .impl(BuiltinFunctions.class, "stringTrimStart")
+           .register();
+      
+      Jactl.method(STRING)
+           .name("trimEnd")
+           .impl(BuiltinFunctions.class, "stringTrimEnd")
+           .register();
+      
       // byte methods
       Jactl.method(BYTE)
            .name("asChar")
@@ -1926,5 +1941,39 @@ public class BuiltinFunctions {
     if (regex == null)   { return JactlIterator.of(str); }
     if (regex.isEmpty()) { return JactlIterator.stringIterator(str); }
     return JactlIterator.stringSplitIterator(str, regex, modifiers, source, offset);
+  }
+  
+  // = trim
+  public static String stringTrim(String str, String source, int offset) {
+    if (str == null) {
+      throw new NullError("trim() cannot be invoked on a null object", source, offset);
+    }
+    return str.trim();
+  }
+
+  // = trimStart
+  public static String stringTrimStart(String str, String source, int offset) {
+    if (str == null) {
+      throw new NullError("trimStart() cannot be invoked on a null object", source, offset);
+    }
+    for (int i = 0; i < str.length(); i++) {
+      if (str.charAt(i) > ' ') {
+        return str.substring(i);
+      }
+    }
+    return "";
+  }
+
+  // = trimEnd
+  public static String stringTrimEnd(String str, String source, int offset) {
+    if (str == null) {
+      throw new NullError("trimEnd() cannot be invoked on a null object", source, offset);
+    }
+    for (int i = str.length() - 1; i >= 0; i--) {
+      if (str.charAt(i) > ' ') {
+        return str.substring(0, i + 1);
+      }
+    }
+    return "";
   }
 }
