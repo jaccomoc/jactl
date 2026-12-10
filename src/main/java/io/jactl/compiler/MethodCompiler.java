@@ -2826,9 +2826,9 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                            // Get the args
                            for (int i = 0; i < method.paramCount; i++) {
                              JactlType paramType = method.paramTypes.get(i);
-                             desiredType = paramType;
                              if (i < expr.args.size()) {
                                Expr arg = expr.args.get(i);
+                               desiredType = paramType;
                                compile(arg);
                                convertTo(paramType, arg, !arg.type.isPrimitive(), arg.location);
                              }

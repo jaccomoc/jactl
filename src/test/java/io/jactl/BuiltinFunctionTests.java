@@ -316,8 +316,10 @@ public class BuiltinFunctionTests extends BaseTest {
     test("def f = '\\n\\nabc\\n\\nxyz\\n\\n'.lines; f()", Utils.listOf("", "", "abc", "", "xyz", ""));
   }
 
-  @Test
-  public void split() {
+  @Test public void split() {
+    test("def x = '7,8'.split(/,/); x[1]", "8");
+    test("String[] x = '7,8'.split(/,/); x[1]", "8");
+    test("'7,8'.split(/,/)[1]", "8");
     test("'a:b:c'.split(/:/)", Utils.listOf("a", "b", "c"));
     test("'a:b:c'.split(regex:/:/)", Utils.listOf("a", "b", "c"));
     test("'a:b:c'.split(regex:/:/,modifiers:'i')", Utils.listOf("a", "b", "c"));

@@ -3478,7 +3478,7 @@ public class RuntimeUtils {
     if (idx == null) {
       throw new RuntimeError("Cannot convert null value to int", source, offset);
     }
-    throw new RuntimeError("Array index must be numeric, not " + classNameOf(idx.getClass()), source, offset);
+    throw new RuntimeError("Array index must be numeric, not " + classNameOf(idx), source, offset);
   }
 
   public static final MethodRef ARRAY_SIZE_METHOD = Utils.getMethod(RuntimeUtils.class, "arraySize", Object.class, String.class, int.class);
