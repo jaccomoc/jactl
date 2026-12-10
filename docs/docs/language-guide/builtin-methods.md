@@ -5,6 +5,16 @@ description: "Built-in methods for strings, numbers, and other core Jactl types.
 
 Jactl provides a number of built-in methods for the standard types.
 
+## Methods on all types
+
+```groovy
+String className()
+String toJson()
+String toString(int indent = 0)
+```
+
+In addition, `fromJson(String json)` exists as a static method on all user defined classes.
+
 ## List Methods
 ```groovy
 List add(Object element)
@@ -40,6 +50,7 @@ Object sum()
 Iterator transpose()
 Iterator unique()
 Iterator windowSliding(int size)
+Iterator windowed(int size)
 ```
 
 ## Map Methods

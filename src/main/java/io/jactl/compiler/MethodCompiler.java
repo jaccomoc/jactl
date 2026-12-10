@@ -3719,7 +3719,13 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     else
     if (!argExpr.type.isCastableTo(paramType)) {
       paramType = paramType.is(OBJECT_ARR) ? LIST : paramType;
-      error("Cannot cast argument of type " + argExpr.type + " to parameter type of " + paramType, location);
+      if (paramType.is(FUNCTION) && argExpr instanceof Expr.Call && ((Expr.Call) argExpr).args.isEmpty() && ((Expr.Call)argExpr).callee instanceof Expr.Identifier) {
+        String function = ((Expr.Identifier) ((Expr.Call) argExpr).callee).identifier.getStringValue();
+        error("Expected function but was passed '" + function + "()' of type " + argExpr.type + ": did you mean '" + function + "' on its own?", argExpr.location);
+      }
+      else {
+        error("Cannot cast argument of type " + argExpr.type + " to parameter type of " + paramType, location);
+      }
     }
   }
 

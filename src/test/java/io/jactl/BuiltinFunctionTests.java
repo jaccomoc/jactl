@@ -1325,6 +1325,7 @@ public class BuiltinFunctionTests extends BaseTest {
   @Test public void streamNull() {
     testError("stream()", "missing mandatory argument");
     testError("stream(null)", "null value");
+    testError("stream(nextLine())", "did you mean 'nextLine'");
   }
   
   @Test public void nextLineAsync() throws IOException, ExecutionException, InterruptedException {
