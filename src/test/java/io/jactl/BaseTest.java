@@ -23,6 +23,7 @@ import io.jactl.resolver.Resolver;
 import io.jactl.runtime.BuiltinFunctions;
 import io.jactl.runtime.Functions;
 import io.jactl.runtime.RuntimeError;
+import io.jactl.runtime.RuntimeState;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -327,6 +328,7 @@ public class BaseTest {
   }
   
   protected JactlContext getJactlContext(boolean evalConsts, boolean replMode, boolean testCheckpoint, long maxIterations, int timeoutMs) {
+    RuntimeState.resetState();
     JactlContext jactlContext = JactlContext.create()
                                             .environment(isAsync ? jactlEnv : null)
                                             .async(isAsync)

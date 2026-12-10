@@ -2501,6 +2501,7 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
   }
 
   private JactlType evaluateConstExpr(Expr.Binary expr) {
+    RuntimeState.setState(jactlContext, globals);
     final Object leftValue  = expr.left.constValue;
     final Object rightValue = expr.right.constValue;
     if (expr.type.is(STRING)) {
