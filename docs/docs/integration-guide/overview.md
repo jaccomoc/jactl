@@ -13,7 +13,7 @@ Object result = Jactl.eval("3 + 4");         // Will return 7
 Since this has to compile the script each time, it is not the most efficient way to invoke Jactl scripts and,
 due to the way it waits synchronously for a result even if the script does an asynchronous operation, this call
 is not generally suitable if running in an event-loop based application.
-(The preferred way to run Jactl code is to use `Jactl.compile()` to compile into a JactlScript object that can
+(The preferred way to run Jactl code is to use `Jactl.compileScript()` to compile into a JactlScript object that can
 then be invoked multiple times as discussed below).
 
 ## Sharing Data with Scripts
@@ -83,9 +83,9 @@ PrintStream    output = System.out;
 Jactl.eval("stream(nextLine).each{ println \"$prefix: $it\\n\" }", globals, input, output);
 ```
 
-## Jactl.compile()
+## Jactl.compileScript()
 
-The preferred way to run Jactl scripts is to compile them using `Jactl.compile()`.
+The preferred way to run Jactl scripts is to compile them using `Jactl.compileScript()`.
 This returns a `JactlScript` object which can then be run as many times as needed.
 
 `JactlScript` objects can be run using the `eval()` or `run()` methods.
