@@ -23,9 +23,9 @@ It's a "how to write code" guide, not a "which should I choose" pitch. For the e
 
 | Category                | Jactl vs Groovy                                                                              |
 |-------------------------|---------------------------------------------------------------------------------------------|
-| **Identical**           | closures, `it`, GStrings, `?.`, `?:`, `<=>`, `[..]`/`[a:1]` literals, `instanceof`, `as`, `in`, `def`/`var`, truthiness, `package`/`import` |
+| **Identical**           | closures, `it`, GStrings, `?.`, `<=>`, `[..]`/`[a:1]` literals (but no trailing commas), `instanceof`, `as`, `in`, `def`/`var`, truthiness, `package`/`import` |
 | **Renamed**             | `collect`→`map`, `findAll`→`filter`, `inject`→`reduce`, `every`/`any`→`allMatch`/`anyMatch` (also `noneMatch`), `average`→`avg`, `collectMany`→`flatMap` |
-| **Same name, different behaviour** | `%` (modulo, not remainder), `collect` (forces eager eval, isn't `map`), collection chains (lazy, not eager), `unique` (consecutive-only, not global), `Map` collection ops (return `[k,v]` pair lists, not a `Map`) |
+| **Same name, different behaviour** | `/` on two integers (integer division, so `10/4` is `2`), `?:` (only tests for `null`), `%` (modulo, not remainder), `collect` (forces eager eval, isn't `map`), collection chains (lazy, not eager), `unique` (consecutive-only, not global), `Map` collection ops (return `[k,v]` pair lists, not a `Map`) |
 | **Gone**                | `try`/`catch`/`throw`, `Set`, `Range` (`..`), `short`/`char`/`float`, generics, interfaces, traits, custom constructors, visibility modifiers, static mutable fields, metaobject protocol, operator overloading, spread operator, `with` |
 | **New**                 | postfix `if`/`unless`, `and`/`or`/`not`, `do{}` expression, `do/until`, `$1`/`$2` capture vars, `s///`, destructuring `switch` and `for`, auto-vivification, continuations, checkpointing, sandboxing |
 
@@ -40,9 +40,10 @@ These carry over from Groovy essentially unchanged:
   and closing over / mutating outer variables.
 - `def` for dynamic typing; `var` for inferred static typing.
 - List literals `[1,2,3]` and map literals `[a:1, b:2]` (unquoted keys if they're valid identifiers
-  — even keywords: `[for:1, while:2]`), plus JSON-style `{"a":1}` for maps.
+  — even keywords: `[for:1, while:2]`), plus JSON-style `{"a":1}` for maps. The one exception is
+  that Jactl does not allow a trailing comma — see [No trailing commas](#no-trailing-commas).
 - Double-quoted interpolation (`"Value of $x is ${x*2}"`) and triple-quoted multi-line strings.
-- `?.`, `?:`, `<=>`, `==`/`!=` (value equality), `===`/`!==` (identity — Groovy uses `.is()`, or
+- `?.`, `<=>`, `==`/`!=` (value equality), `===`/`!==` (identity — Groovy uses `.is()`, or
   `===`/`!==` in Groovy 3+).
 - `instanceof`/`!instanceof`, `as` for conversion, `in`/`!in` for membership.
 - Multiple assignment and multi-declaration: `def (x, y) = [1, 2]` (and `(x, y) = [y, x]` to swap),
@@ -113,6 +114,24 @@ double d = amount * 1.5D
 
 `byte` is treated as **unsigned** (0–255), unlike Java/Groovy's signed byte — mostly relevant when
 handling byte arrays coming from a registered Java function.
+
+### `/` on two integers is integer division
+
+In Groovy, dividing two integers gives a `BigDecimal` when the result isn't whole, so `10/4` is
+`2.5`. Jactl follows Java here: dividing two integers (`int` or `long`) gives an integer result,
+truncated toward zero.
+
+```groovy
+10 / 4       // Groovy: 2.5      Jactl: 2
+10 / 4L      // Groovy: 2.5      Jactl: 2
+10.0 / 4     // 2.5 in both (Decimal)
+10D / 4      // 2.5 in both (double)
+```
+
+If you want a fractional result, make at least one operand a `Decimal` (`10.0`) or a `double`
+(`10D`, or `x as double`). Groovy code that relies on `/` between integers producing a fraction
+will silently produce a different answer in Jactl rather than failing, so check any ported
+arithmetic that divides integer variables.
 
 ### `%` is modulo, not remainder
 
@@ -190,6 +209,17 @@ seen['abc'] = true
 'abc' in seen      // true — 'in' checks Map keys
 ```
 
+### No trailing commas
+
+Groovy allows a trailing comma after the last element of a list or map literal. Jactl does not:
+`[1,2,]` is a syntax error, as are `[a:1,]` and a call such as `f(1,2,)`. Remove the final comma
+when pasting Groovy code that has one.
+
+```groovy
+def x = [1, 2, 3]       // OK
+def y = [1, 2, 3,]      // Jactl: error — Unexpected token ']': Expected start of expression
+```
+
 ### Method names follow Java Streams, not Groovy
 
 | Groovy                    | Jactl                                      |
@@ -261,7 +291,7 @@ Strings are iterable the same way: `'abc'.map{ it.toUpperCase() }`.
 
 ## 6. Null Safety and Auto-Vivification
 
-`?.`, `?:`, and `?[` (null-safe subscript) all behave as in Groovy — including `?[`, which Groovy
+`?.` and `?[` (null-safe subscript) behave as in Groovy — including `?[`, which Groovy
 has had since 3.0:
 
 ```groovy
@@ -269,6 +299,22 @@ def x
 x?.a      // null, no error
 x?[0]     // null, no error
 ```
+
+### `?:` only tests for `null`
+
+The `?:` operator is where the two languages differ. In Groovy, `x ?: y` returns `y` whenever `x`
+fails the Groovy truth test (`null`, `0`, `''`, `[]`, `[:]`, `false`, ...). In Jactl, `x ?: y`
+returns `y` **only when `x` is `null`**; any other value, including `0`, `''`, `[]` and `false`,
+is returned as is:
+
+```groovy
+0  ?: 5     // Groovy: 5      Jactl: 0
+'' ?: 5     // Groovy: 5      Jactl: ''
+[] ?: 5     // Groovy: 5      Jactl: []
+null ?: 5   // 5 in both
+```
+
+If you want the Groovy behaviour, test truthiness explicitly: `x ? x : y`.
 
 The genuinely new part: assigning *through* a chain of Map/List accesses auto-creates the
 intermediate structures instead of throwing:
@@ -566,6 +612,9 @@ opt-in, not the default.)
 | `metaClass`, Categories, `Expando`, operator overloading, `with`, spread | not supported                             |
 | `new JsonSlurper().parseText(j)` / `JsonOutput.toJson(x)` | `j.fromJson()` / `x.toJson()`                          |
 | `%` (remainder)                                     | `%%` for the same; plain `%` is true modulo                  |
+| `a / b` for integers, expecting `2.5` from `10/4`   | integer division gives `2` — use `10.0 / 4` or `10D / 4`     |
+| `x ?: y` (falls back on `0`, `''`, `[]`, ...)       | only falls back on `null` — use `x ? x : y` for Groovy truth |
+| `[1, 2, 3,]` (trailing comma)                       | not allowed — remove the trailing comma                      |
 
 ---
 
@@ -573,6 +622,10 @@ opt-in, not the default.)
 
 - **`%` is modulo.** Negative operands behave differently from Java/Groovy. Use `%%` for
   remainder semantics.
+- **`/` on two integers is integer division.** `10/4` is `2`, not Groovy's `2.5`. Use `10.0/4` or
+  `10D/4` for a fractional result.
+- **`?:` only checks for `null`.** `0 ?: 5` is `0` in Jactl but `5` in Groovy.
+- **No trailing commas** in list/map literals or argument lists: `[1,2,]` is a syntax error.
 - **`collect` isn't `map`.** It forces eager evaluation of a pipeline stage; use `map` for the
   transform.
 - **Chains are lazy.** Side effects in `map`/`filter` closures don't run until something consumes the
