@@ -94,6 +94,7 @@ public abstract class JactlMethodHandle implements Checkpointable {
   public Object             getBoundObject() { return null; }
   public JactlMethodHandle  getInnerHandle() { return this; }
   public void               populateBoundHandles(List<JactlMethodHandle> boundHandles) {}
+  public boolean            isVarArgs()      { return false; }   // only used for host class methods
   
   /**
    * Used when creating MethodHandles to continuation methods (for built-in functions)
@@ -151,10 +152,11 @@ public abstract class JactlMethodHandle implements Checkpointable {
    * @param handle           a MethodHandle pointing to the host class method
    * @param wrapperHandle    a MethodHandle pointing to HostClassMethodInvoker.wrapper() bound to an instance of that type
    * @param isStatic         whether the host method is static or not
+   * @param isVarArgs        true if method is a varargs method
    * @return the HostClassWrapperHandle
    */
-  public static HostClassWrapperHandle createHostClassHandle(MethodHandle handle, MethodHandle wrapperHandle, boolean isStatic) {
-    return new HostClassWrapperHandle(handle, wrapperHandle, isStatic);
+  public static HostClassWrapperHandle createHostClassHandle(MethodHandle handle, MethodHandle wrapperHandle, boolean isStatic, boolean isVarArgs) {
+    return new HostClassWrapperHandle(handle, wrapperHandle, isStatic, isVarArgs);
   }
 
   /////////////////////////////////////////////////////////////
@@ -299,15 +301,18 @@ public abstract class JactlMethodHandle implements Checkpointable {
   public static class HostClassWrapperHandle extends JactlMethodHandle {
     boolean isStatic;
     MethodHandle methodHandle;
-    public HostClassWrapperHandle(MethodHandle handle, MethodHandle wrapperHandle, boolean isStatic) {
+    boolean isVarArgs;
+    public HostClassWrapperHandle(MethodHandle handle, MethodHandle wrapperHandle, boolean isStatic, boolean isVarArgs) {
       this.handle       = wrapperHandle;
       this.methodHandle = handle;
       this.isStatic     = isStatic;
+      this.isVarArgs    = isVarArgs;
     }
 
     public MethodHandle handleToUnderlyingFunction() { return methodHandle; }
     public boolean isAsync() { return false; }
     public boolean needsLocation() { return false; }
+    public boolean isVarArgs() { return isVarArgs; }
 
     @Override
     public boolean equals(Object other) {
@@ -413,6 +418,7 @@ public abstract class JactlMethodHandle implements Checkpointable {
     @Override public boolean           isBoundHandle()              { return true; }
     @Override public Object            getBoundObject()             { return boundObj; }
     @Override public JactlMethodHandle getInnerHandle()             { return wrappedHandle; }
+    @Override public boolean           isVarArgs()                  { return wrappedHandle.isVarArgs(); }
     @Override public void              populateBoundHandles(List<JactlMethodHandle> boundHandles) {
       wrappedHandle.populateBoundHandles(boundHandles);
       boundHandles.add(this);

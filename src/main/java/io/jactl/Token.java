@@ -326,7 +326,7 @@ public class Token extends Location {
 
   @Override
   public String toString() {
-    String tokenValue = getValue().toString();
+    String tokenValue = getValue() == null ? "null" : getValue().toString();
     if (tokenValue.length() == 1) {
       switch (tokenValue.charAt(0)) {
         case '\n': tokenValue = "\\n"; break;

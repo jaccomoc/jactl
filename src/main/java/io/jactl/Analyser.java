@@ -279,9 +279,10 @@ public class Analyser implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         }
       }
     }
-    else {
-      // Assume that what we are invoking is async since we have know way of knowing at compile time when
-      // invoking through a function value or when doing run-time lookup of the method name
+    else if (!expr.hostClassRuntimeLookup) {
+      // Not a host class method so assume that what we are invoking is async since we have 
+      // no way of knowing at compile time when invoking through a function value or when 
+      // doing run-time lookup of the method name
       async(expr);
     }
     return null;

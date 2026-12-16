@@ -25,10 +25,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Array;
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
+import java.lang.reflect.*;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -1883,6 +1880,18 @@ public class RuntimeUtils {
         boolean[] arr = (boolean[])parent;
         return arr[idx >= 0 ? idx : idx + arr.length];
       }
+      if (parent instanceof char[]) {
+        char[] arr = (char[])parent;
+        return arr[idx >= 0 ? idx : idx + arr.length];
+      }
+      if (parent instanceof short[]) {
+        short[] arr = (short[])parent;
+        return arr[idx >= 0 ? idx : idx + arr.length];
+      }
+      if (parent instanceof float[]) {
+        float[] arr = (float[])parent;
+        return arr[idx >= 0 ? idx : idx + arr.length];
+      }
     }
     catch (StringIndexOutOfBoundsException|ArrayIndexOutOfBoundsException e) {
       throw new RuntimeError("Index out of bounds: " + idx, source, offset);
@@ -1927,6 +1936,18 @@ public class RuntimeUtils {
       if (parent instanceof boolean[]) {
         boolean[] arr = (boolean[])parent;
         return arr[idx >= 0 ? idx : idx + arr.length] = isTruth(value, false);
+      }
+      if (parent instanceof char[]) {
+        char[] arr = (char[])parent;
+        return arr[idx >= 0 ? idx : idx + arr.length] = castToChar(value, true, valueSource, valueOffset);
+      }
+      if (parent instanceof short[]) {
+        short[] arr = (short[])parent;
+        return arr[idx >= 0 ? idx : idx + arr.length] = ((Number)value).shortValue();
+      }
+      if (parent instanceof float[]) {
+        float[] arr = (float[])parent;
+        return arr[idx >= 0 ? idx : idx + arr.length] = ((Number)value).floatValue();
       }
     }
     catch (ArrayIndexOutOfBoundsException e) {
@@ -2292,8 +2313,11 @@ public class RuntimeUtils {
     ANY,
     BOOLEAN,
     BYTE,
+    CHAR,
+    SHORT,
     INT,
     LONG,
+    FLOAT,
     DOUBLE,
     DECIMAL,
     STRING,
@@ -2305,8 +2329,11 @@ public class RuntimeUtils {
   private static final Map<Class, FieldType> classToType = Utils.mapOf(
     boolean.class, FieldType.BOOLEAN,
     byte.class, FieldType.BYTE,
+    char.class, FieldType.CHAR,
+    short.class, FieldType.SHORT,
     int.class, FieldType.INT,
     long.class, FieldType.LONG,
+    float.class, FieldType.FLOAT,
     double.class, FieldType.DOUBLE,
     BigDecimal.class, FieldType.DECIMAL,
     String.class, FieldType.STRING,
@@ -2317,11 +2344,14 @@ public class RuntimeUtils {
   );
   
   private static final Map<Class,Class> unboxedTypes = Utils.mapOf(
-    Boolean.class, boolean.class,
-    Byte.class,    byte.class,
-    Integer.class, int.class,
-    Long.class,    long.class,
-    Double.class,  double.class);
+    Boolean.class,   boolean.class,
+    Byte.class,      byte.class,
+    Character.class, char.class,
+    Short.class,     short.class,
+    Integer.class,   int.class,
+    Long.class,      long.class,
+    Float.class,     float.class,
+    Double.class,    double.class);
 
   public static Object castTo(Class clss, Object value, boolean captureStackTrace, String source, int offset) {
     boolean isPrimitive = clss.isPrimitive();
@@ -2363,8 +2393,11 @@ public class RuntimeUtils {
       switch (type) {
         case BOOLEAN:  return isTruth(value, false);
         case BYTE:     return castToByte(value, captureStackTrace, source, offset);
+        case CHAR:     return castToChar(value, captureStackTrace, source, offset);     
+        case SHORT:    return (short)castToInt(value, captureStackTrace, source, offset);
         case INT:      return castToInt(value, captureStackTrace, source, offset);
         case LONG:     return castToLong(value, captureStackTrace, source, offset);
+        case FLOAT:    return castToDouble(value, captureStackTrace, source, offset).floatValue();
         case DOUBLE:   return castToDouble(value, captureStackTrace, source, offset);
         default: throw new IllegalStateException("Internal error: unexpected type " + type.name());
       }
@@ -2532,6 +2565,19 @@ public class RuntimeUtils {
     }
     throw new RuntimeError("Object of type " + classNameOf(obj) + " cannot be cast to byte", source, offset);
   }
+  
+  public static char castToChar(Object obj, boolean captureStackTrace, String source, int offset) {
+    if (obj instanceof Character) {
+      return (char)obj;
+    }
+    if (obj instanceof Byte) {
+      return (char)(((byte)obj) & 0xff);
+    }
+    if (!(obj instanceof String)) {
+      throw new RuntimeError("Cannot cast from " + classNameOf(obj) + " to char", source, offset);
+    }
+    return stringToChar((String)obj, source, offset);
+  }
 
   public static final MethodRef CAST_TO_INT_METHOD = Utils.getMethod(RuntimeUtils.class, "castToInt", Object.class, boolean.class, String.class, Integer.TYPE);
   public static int castToInt(Object obj, boolean captureStackTrace, String source, int offset) {
@@ -2651,8 +2697,13 @@ public class RuntimeUtils {
       }
       return arr;
     }
-    if (obj instanceof String && dstComponentType == byte.class) {
-      return ((String)obj).getBytes(StandardCharsets.UTF_8);
+    if (obj instanceof String) {
+      if (dstComponentType == byte.class) {
+        return ((String) obj).getBytes(StandardCharsets.UTF_8);
+      }
+      if (dstComponentType == char.class) {
+        return ((String)obj).toCharArray();
+      }
     }
     throw new RuntimeError("Cannot " + (isCast ? "cast" : "convert") + " from " + classNameOf(obj) + " to " + RuntimeState.getState().getContext().typeFromClass(clss), source, offset);
   }
@@ -3677,5 +3728,75 @@ public class RuntimeUtils {
   public static void checkHostClass(Object obj, String source, int offset) {
     if (obj == null) { return; }
     RuntimeState.getState().getContext().checkHostClass(obj.getClass(), source, offset);
+  }
+
+  public static final MethodRef STRING_TO_CHAR = Utils.getMethod(RuntimeUtils.class, "stringToChar", String.class, String.class, int.class);
+  public static char stringToChar(String str, String source, int offset) {
+    int codePoint = Utils.codePoint(str);
+    if (codePoint == -1 || codePoint > Character.MAX_VALUE) {
+      throw new RuntimeError("String cannot be converted to char", source, offset);
+    }
+    return (char)codePoint;
+  }
+
+  public static final MethodRef CHAR_TO_STRING = Utils.getMethod(RuntimeUtils.class, "charToString", char.class);
+  public static String charToString(char c) {
+    return Character.toString(c);
+  }
+
+  public static final MethodRef CONVERT_TO_JACTL_TYPE = Utils.getMethod(RuntimeUtils.class, "convertToJactlType", Object.class);
+  public static Object convertToJactlType(Object value) {
+    if (value == null) {
+      return null;
+    }
+    Class clss = value.getClass();
+    if (clss == Character.class) {
+      return charToString((char)value);
+    }
+    if (clss == Short.class) {
+      return (int)((short)value);
+    }
+    if (clss == Float.class) {
+      return (double)((float)value);
+    }
+    return value;
+  }
+
+  public static final MethodRef INVOKE_HOST_CONSTRUCTOR = Utils.getMethod(RuntimeUtils.class, "invokeHostConstructor", Class.class, String.class, int.class, Object[].class);
+  public static Object invokeHostConstructor(Class<?> hostClass, String source, int offset, Object[] args) throws Throwable {
+    JactlContext context = RuntimeState.getState().getContext();
+    List<JactlType> argTypes = args == null ? null : Arrays.stream(args).map(context::typeFromObject).collect(Collectors.toList());
+    Constructor constructor = context.findMatchingHostClassConstructor(hostClass, argTypes, err -> { throw new RuntimeError(err, source, offset); }, false);
+    Object[] argsCopy = createArgs(args, true, null, constructor.getParameterCount(), constructor.getParameterTypes(), constructor.isVarArgs(), source, offset);
+    return constructor.newInstance(argsCopy);
+  }
+  
+  public static Object[] createArgs(Object[] args, boolean isStatic, Object obj, int paramCount, Class<?>[] paramTypes, boolean isVarArgs, String source, int offset) {
+    Class varArgsComponentType = isVarArgs ? paramTypes[paramTypes.length - 1].getComponentType() : null;
+    if (isVarArgs && args.length == paramTypes.length) {
+      // Check if last arg can be passed as is for varargs value
+      Object arg = args[args.length - 1];
+      if (arg != null && arg.getClass().isArray() && varArgsComponentType.isAssignableFrom(arg.getClass().getComponentType())) {
+        isVarArgs = false;
+      }
+    }
+
+    Object[] argVals = new Object[paramCount + (isStatic ? 0 : 1)];
+    int i = 0;
+    if (!isStatic) {
+      argVals[i++] = obj;
+    }
+    int p = 0;
+    for (; p < paramCount - (isVarArgs ? 1 : 0); p++) {
+      argVals[i++] = RuntimeUtils.castTo(paramTypes[p], args[p], true, source, offset);
+    }
+    if (isVarArgs) {
+      Object arr = Array.newInstance(varArgsComponentType, args.length - p);
+      argVals[i++] = arr;
+      for (int arrIdx = 0; p < args.length; p++, arrIdx++) {
+        Array.set(arr, arrIdx, RuntimeUtils.castTo(varArgsComponentType, args[p], true, source, offset));
+      }
+    }
+    return argVals;
   }
 }

@@ -26,9 +26,7 @@ import java.io.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
+import java.lang.reflect.*;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,6 +39,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static io.jactl.JactlType.*;
+import static io.jactl.TokenType.OBJECT;
 
 public class JactlContext {
 
@@ -85,6 +84,8 @@ public class JactlContext {
   // Map of class to handle of its no-arg constructor
   private ConcurrentHashMap<Class<?>, MethodHandle> constructors = new ConcurrentHashMap<>();
 
+  public static final JactlType OBJECT_CAST = JactlType.createHostClass(java.lang.Object.class, null);
+  
   // Testing
   boolean checkpoint = false;
   boolean restore    = false;
@@ -145,6 +146,21 @@ public class JactlContext {
   }
 
   private JactlContext() {}
+
+  public static List<JactlType> getJactlTypes(List<Expr> args) {
+    List<JactlType> argTypes = new ArrayList<>();
+    for (Expr arg: args) {
+      // Special case for "(Object)xxx" so we can detect Object cast since otherwise it would just be of type
+      // ANY and we wouldn't be able to target a specific method by using x.m((Object)xxx)
+      if (arg instanceof Expr.Cast && ((Expr.Cast) arg).token.is(OBJECT)) {
+        argTypes.add(OBJECT_CAST);
+      }
+      else {
+        argTypes.add(arg.isNull() ? null : arg.type);
+      }
+    }
+    return argTypes;
+  }
 
   /**
    * Lookup class based on fully qualified internal name (a/b/c/X$Y)
@@ -729,7 +745,7 @@ public class JactlContext {
 
   public JactlType typeFromObject(Object obj) {
     if (obj == null) {
-      return ANY;
+      return null;
     }
     return typeFromClass(obj.getClass(), this);
   }
@@ -793,7 +809,7 @@ public class JactlContext {
     }
     
     if (invoker == null) {
-      invoker = findMatchingMethod(parentClass, field, argTypes, source, offset);
+      invoker = findMatchingHostClassMethod(parentClass, field, false, argTypes, source, offset);
       methodsMap.put(field, invoker);
     };
     return invoker.getWrapperHandle().bindTo(parent);
@@ -804,8 +820,23 @@ public class JactlContext {
     Map<String, HostClassMethodInvoker> methodsMap = staticHostMethods.computeIfAbsent(parentClass, clss -> new HashMap<>());
     HostClassMethodInvoker              invoker    = methodsMap.get(methodName);
     if (invoker == null) {
-      Method method = findMatchingMethod(parentClass, methodName, null, true, msg -> { throw new RuntimeError(msg, source, offset); });
+      Method method = findMatchingHostClassMethod(parentClass, methodName, null, true, msg -> { throw new RuntimeError(msg, source, offset); });
       invoker = new HostClassMethodInvoker(false, parentClass, method, source, offset);
+      methodsMap.put(methodName, invoker);
+    };
+    return invoker.getWrapperHandle();
+  }
+
+  public JactlMethodHandle lookupStaticWrapperForHostClass(Class<?> parentClass, String methodName, Object[] args, String source, int offset) {
+    checkHostClass(parentClass, source, offset);
+    Map<String, HostClassMethodInvoker> methodsMap = staticHostMethods.computeIfAbsent(parentClass, clss -> new HashMap<>());
+    HostClassMethodInvoker              invoker    = methodsMap.get(methodName);
+    List<JactlType> argTypes = args == null ? null : Arrays.stream(args).map(a -> this.typeFromObject(a)).collect(Collectors.toList());
+    if (invoker != null && invoker.isMultipleMethods() && (argTypes == null || !paramsMatchArgs(invoker.method.getParameterTypes(), argTypes, false))) {
+      invoker = null;
+    }
+    if (invoker == null) {
+      invoker = findMatchingHostClassMethod(parentClass, methodName, true, argTypes, source, offset);
       methodsMap.put(methodName, invoker);
     };
     return invoker.getWrapperHandle();
@@ -821,13 +852,288 @@ public class JactlContext {
     }
   }
 
-  private HostClassMethodInvoker findMatchingMethod(Class<?> parentClass, String methodName, List<JactlType> argTypes, String source, int offset) {
+  private HostClassMethodInvoker findMatchingHostClassMethod(Class<?> parentClass, String methodName, boolean mustBeStatic, List<JactlType> argTypes, String source, int offset) {
     AtomicBoolean   multipleMethods = new AtomicBoolean(false);
-    Method          method          = findMatchingMethod(parentClass, methodName, argTypes, false, msg -> { throw new RuntimeError(msg, source, offset); }, multipleMethods);
+    Method          method          = findMatchingHostClassMethod(parentClass, methodName, argTypes, mustBeStatic, msg -> { throw new RuntimeError(msg, source, offset); }, false, multipleMethods);
     return new HostClassMethodInvoker(multipleMethods.get(), parentClass, method, source, offset);
   }
 
-  public boolean paramsMatchArgs(Class[] parameterTypes, List<JactlType> argTypes, boolean compatible) {
+  private int[] argCosts(List<JactlType> argTypes, Executable m, boolean compileTime) {
+    int[] costs = new int[argTypes.size()];
+    Class<?>[] parameterTypes = m.getParameterTypes();
+    JactlType pType = null;
+    for (int i = 0; i < argTypes.size(); i++) {
+      if (i < m.getParameterCount()) {
+        pType = typeFromHostClass(parameterTypes[i]);
+      }
+      if (m.isVarArgs() && i == m.getParameterCount() - 1) {
+        // If multiple args then use component type
+        if (i != argTypes.size() - 1) {
+          pType = pType.getArrayElemType();
+          costs[i] = conversionCost(argTypes.get(i), pType, compileTime);
+        }
+        else {
+          // Only one arg left so it could be an array to be passed to the var args.
+          // Use smallest cost of arg vs array type or arg vs component type
+          costs[i] = Math.min(conversionCost(argTypes.get(i), pType, compileTime),
+                              conversionCost(argTypes.get(i), pType.getArrayElemType(), compileTime));
+        }
+      }
+      else {
+        costs[i] = conversionCost(argTypes.get(i), pType, compileTime);
+      }
+    }
+    return costs;
+  }
+
+  private JactlType typeFromHostClass(Class<?> clss) {
+    JactlType type = typeFromClass(clss);
+    if (type.is(ANY) && clss != Object.class) {
+      type = JactlType.createHostClass(clss, this);
+    }
+    return type;
+  }
+  
+  private int conversionCost(JactlType argType, JactlType paramType, boolean compileTime) {
+    if (argType == null) {
+      if (paramType.isRef()) {
+        return 1;
+      }
+      if (paramType.is(BOOLEAN)) {
+        return 4;
+      }
+      return Integer.MAX_VALUE;
+    }
+
+    if (!compileTime || !argType.is(ANY)) {
+      if (argType.equals(paramType))                            { return 0; }
+      JactlType pu = paramType.unboxed();
+      if (pu.isPrimitive() && argType.isBoxedOrUnboxed(pu))     { return 0; }
+    }
+    if (argType.is(ANY))                                        { return 1; }
+    if (paramType.is(ANY))                                      { return 1; }
+    if (isNativeWidening(argType, paramType))                   { return 1; }
+    if (paramType.isAssignableFrom(argType) || paramType.isAssignableFrom(argType.boxed())) { return 1; }
+    if (isNonNativeWidening(argType, paramType))                { return 2; }
+    if (isNarrowing(argType, paramType))                        { return 3; }
+    if (argType.is(STRING) && paramType.isBoxedOrUnboxed(CHAR)) { return 3; }
+    if (argType.is(STRING) && paramType.is(ARRAY) && paramType.getArrayElemType().is(BYTE)) { return 3; }
+    if (argType.is(STRING) && paramType.is(ARRAY) && paramType.getArrayElemType().is(CHAR)) { return 3; }
+    if (argType.is(STRING) && paramType.is(INT))                { return 4; }
+    if (paramType.is(BOOLEAN)) {
+      // Truthiness
+      return 4;
+    }
+    return Integer.MAX_VALUE;
+  }
+
+  private static boolean isNativeWidening(JactlType argType, JactlType paramType) {
+    switch (argType.unboxed().getType()) {
+      case BYTE:    return paramType.unboxed().is(INT,LONG,DOUBLE,DECIMAL);
+      case SHORT:   return paramType.unboxed().is(INT,LONG,DOUBLE,DECIMAL);
+      case INT:     return paramType.unboxed().is(LONG,DOUBLE,DECIMAL);
+      case FLOAT:   return paramType.unboxed().is(DOUBLE,DECIMAL);
+      case LONG:    return paramType.unboxed().is(DOUBLE,DECIMAL);
+      case DOUBLE:  return paramType.is(DECIMAL);
+      default: 
+        return false;
+    }
+  }
+  
+  private static boolean isNonNativeWidening(JactlType argType, JactlType paramType) {
+    switch (argType.unboxed().getType()) {
+      case BYTE:    return paramType.unboxed().is(SHORT,FLOAT);
+      case INT:     return paramType.unboxed().is(FLOAT);
+      default: 
+        return false;
+    }
+  }
+  
+  private static boolean isNarrowing(JactlType argType, JactlType paramType) {
+    switch (argType.unboxed().getType()) {
+      case INT:     return paramType.unboxed().is(BYTE,SHORT);
+      case LONG:    return paramType.unboxed().is(BYTE,SHORT,INT);
+      case DOUBLE:  return paramType.unboxed().is(BYTE,SHORT,FLOAT,INT,LONG);
+      case DECIMAL: return paramType.unboxed().is(BYTE,SHORT,FLOAT,INT,LONG,DOUBLE);
+      default: 
+        return false;
+    }
+  }
+  
+  public Method findMatchingHostClassMethod(Class<?> parentClass, String methodName, List<JactlType> argTypes, boolean mustBeStatic, Consumer<String> errorHandler) {
+    return findMatchingHostClassMethod(parentClass, methodName, argTypes, mustBeStatic, errorHandler, false, new AtomicBoolean());
+  }
+
+  public Constructor findMatchingHostClassConstructor(Class<?> clss, List<JactlType> argTypes, Consumer<String> errorHandler) {
+    return (Constructor)findMatchingHostClassMethod(true, clss, null, argTypes, false, errorHandler, true, new AtomicBoolean());
+  }
+  
+  public Constructor findMatchingHostClassConstructor(Class<?> clss, List<JactlType> argTypes, Consumer<String> errorHandler, boolean compileTime) {
+    return (Constructor)findMatchingHostClassMethod(true, clss, null, argTypes, false, errorHandler, compileTime, new AtomicBoolean());
+  }
+  
+  /**
+   * <p>We need to find the best matching method based on arguments and then see if the class declaring that
+   * method is an allowed class or not to see if we are allowed to invoke it.</p>
+   * <p>Note that we pass a compileTime flag because compile-time lookup is different to runtime lookup.
+   * At compile time, if we have args that are of type ANY and there are multiple possibilities, we don't
+   * know which one to choose so we defer lookup until runtime. Multiple possibilities without an arg of 
+   * type ANY is still an error. At runtime, having multiple possibilities is always an error. We
+   * return null to indicate that there are ambiguities at compile time.</p>
+   * @param objClass        the class of the object on which we are invoking a method
+   * @param methodName      the name of the method
+   * @param argTypes        a list of the argument types
+   * @param mustBeStatic    true if the method call is known to be static
+   * @param errorHandler    the error handler to invoke if the method does not exist or cannot be invoked
+   * @param compileTime     true if this is a compile time lookup
+   * @param multipleMethods an output parameter that is set to true if there were multiple potential
+   *                        methods before resolution based on arg type was done - this is used to
+   *                        determine whether we need to check again at runtime in case dynamic arg
+   *                        types have changed since previous call
+   * @return the best matching method or null if compile time ambiguities with args of type ANY
+   */
+  public Method findMatchingHostClassMethod(Class<?> objClass, String methodName, List<JactlType> argTypes, boolean mustBeStatic, Consumer<String> errorHandler, boolean compileTime, AtomicBoolean multipleMethods) {
+    return (Method)findMatchingHostClassMethod(false, objClass, methodName, argTypes, mustBeStatic, errorHandler, compileTime, multipleMethods);
+  }
+  
+  public Executable findMatchingHostClassMethod(boolean constructors, Class<?> objClass, String methodName, List<JactlType> argTypes, boolean mustBeStatic, Consumer<String> errorHandler, boolean compileTime, AtomicBoolean multipleMethods) {
+    boolean argsIsNull = argTypes == null;
+    int argCount = argsIsNull ? 0 : argTypes.size();
+    
+    List<Executable> methods = constructors ? Arrays.asList(objClass.getConstructors()) 
+                                            : Arrays.stream(objClass.getMethods())
+                                                    .filter(m -> m.getName().equals(methodName))
+                                                    .filter(m -> !mustBeStatic || Modifier.isStatic(m.getModifiers()))
+                                                    .collect(Collectors.toList());
+    
+    // If the only potentially matching methods are not allowed
+    if (!methods.isEmpty()) {
+      Executable method = methods.get(0);
+      methods = methods.stream()
+                       .filter(m -> allowHostClassLookup.test(m.getDeclaringClass().getName()))
+                       .collect(Collectors.toList());
+      
+      if (methods.isEmpty()) {
+        errorHandler.accept("Method is from base class '" + method.getDeclaringClass().getName() + "' that is not an allowed host class (see allowHostClassLookup option)");
+        return null;
+      }
+    }
+    
+    multipleMethods.set(methods.size() > 1);
+
+    // Filter based on arg count
+    methods = methods.stream()
+                     .filter(m -> argsIsNull || m.getParameterCount() == argCount || m.isVarArgs() && argCount >= m.getParameterCount() - 1)
+                     .collect(Collectors.toList());
+
+    List<Executable> bestMethod = new ArrayList<>();
+    if (argsIsNull) {
+      if (methods.size() > 1) {
+        errorHandler.accept("Multiple methods named " + methodName + " found in class " + objClass.getName());
+      }
+      if (methods.isEmpty()) {
+        errorHandler.accept("Could not find " + (mustBeStatic ? "static " : "") + "public " + (constructors ? "constructor" : "method named '" + methodName + "'") + " in class " + objClass.getName());
+      }
+      bestMethod = methods;
+    }
+    else {
+      class MethodCost {
+        int[] costs; int max;
+        MethodCost(int[] costs) {
+          int max = 0;
+          for (int i = 0; i < costs.length; i++) {
+            if (costs[i] > max) { max = costs[i]; }
+          }
+          this.costs = costs;
+          this.max = max;
+        }
+      }
+        
+      List<Pair<Executable,MethodCost>> methodsWithCost = methods.stream()
+                                                             .map(m -> Pair.of(m, new MethodCost(argCosts(argTypes, m, compileTime)))) 
+                                                             .filter(p -> p.second.max != Integer.MAX_VALUE)
+                                                             .collect(Collectors.toList());
+
+      // Three phase search. First phase to find applicable methods exits search.
+      // Phase 1: Strict Invocation
+      List<Pair<Executable,MethodCost>> matchingMethods = methodsWithCost.stream()
+                                                   .filter(p -> p.second.max <= 2)
+                                                   .collect(Collectors.toList());
+      
+      // Phase 2: Loose Invocation (Fixed-Arity Only)
+      // Look for non-varargs methods where arg types are "compatible"
+      if (matchingMethods.isEmpty()) {
+        matchingMethods = methodsWithCost.stream()
+                                         .filter(p -> !p.first.isVarArgs())
+                                         .collect(Collectors.toList());
+      }
+
+      // Phase 3: Variable-Arity Invocation (Varargs Only)
+      if (matchingMethods.isEmpty()) {
+        matchingMethods = methodsWithCost.stream()
+                                         .filter(p -> p.first.isVarArgs())
+                                         .collect(Collectors.toList());
+      }
+
+      if (compileTime) {
+        // If we have an arg of type ANY at compile time we can't narrow down any further so defer until runtime.
+        if (matchingMethods.size() > 1 && argTypes.stream().anyMatch(t -> t != null && t.is(ANY))) {
+          return null;
+        }
+        // Even if there is only one matching method, if there is an ANY arg in the varargs position we need to
+        // also defer to runtime since we don't know whether to wrap it in an array or not until we have the 
+        // actual argument value.
+        if (matchingMethods.size() == 1 && argTypes.size() > 0) {
+          Executable method      = matchingMethods.get(0).first;
+          JactlType  lastArgType = argTypes.get(argTypes.size() - 1);
+          if (method.isVarArgs() && method.getParameterCount() == argTypes.size() && lastArgType != null && lastArgType.is(ANY)) {
+            return null;
+          }
+        }
+      }
+
+      // Now find most specific of the matching methods
+      for (Pair<Executable,MethodCost> methodCost : matchingMethods) {
+        // If no others more specific
+        if (!matchingMethods.stream().anyMatch(other -> other != methodCost && moreSpecific(other.first, other.second.costs, methodCost.first, methodCost.second.costs))) {
+          bestMethod.add(methodCost.first);
+        }
+      }
+    }
+     
+    if (bestMethod.isEmpty()) {
+      errorHandler.accept("Could not find " + (mustBeStatic ? "static " : "") + "public " + (constructors ? "constructor" : "method named '" + methodName + "'") + " in class " + objClass.getName() + " with matching argument types");
+      return null;
+    }
+    if (bestMethod.size() > 1) {
+      errorHandler.accept("Multiple " + (constructors ? "constructors" : "methods named '" + methodName + "'") + " with compatible parameter types found in class " + objClass.getName());
+      return null;
+    }
+
+    return bestMethod.get(0);
+  }
+
+  private boolean moreSpecific(Executable m1, int[] costs1, Executable m2, int[] costs2) {
+    Class<?>[] paramTypes1 = m1.getParameterTypes();
+    Class<?>[] paramTypes2 = m2.getParameterTypes();
+    
+    //  More specific if cost is no worse on every arg but better on at least one arg
+    boolean better = false;
+    for (int i = 0; i < costs1.length; i++) {
+      if (costs1[i] > costs2[i]) { return false; }
+      if (costs1[i] < costs2[i]) { better = true; continue; }
+      // Check for more specific class (child class wins over base class)
+      Class<?> c1 = m1.isVarArgs() && i >= m1.getParameterCount() - 1 ? paramTypes1[paramTypes1.length - 1].getComponentType() : paramTypes1[i];
+      Class<?> c2 = m2.isVarArgs() && i >= m2.getParameterCount() - 1 ? paramTypes2[paramTypes2.length - 1].getComponentType() : paramTypes2[i];
+      if (c1 != c2) {
+        if (c1.isAssignableFrom(c2)) { return false; }  // m1 can't be more specific
+        if (c2.isAssignableFrom(c1)) { better = true; }
+      }
+    }
+    return better;
+  }
+  
+  private boolean paramsMatchArgs(Class[] parameterTypes, List<JactlType> argTypes, boolean compatible) {
     if (argTypes == null) {
       return true;
     }
@@ -837,6 +1143,10 @@ public class JactlContext {
     for (int i = 0; i < parameterTypes.length; i++) {
       JactlType paramType = this.typeFromClass(parameterTypes[i]);
       JactlType argType = argTypes.get(i);
+      if (argType == null) {
+        // Need to be pessimistic as we have no idea what actual type the null is
+        return false;
+      }
       if (compatible && !(argType.isCastableTo(paramType) || paramType.isCastableTo(argType))) {
         return false;
       }
@@ -846,134 +1156,7 @@ public class JactlContext {
     }
     return true;
   }
-
-  public Method findMatchingMethod(Class<?> parentClass, String methodName, List<JactlType> argTypes, boolean mustBeStatic, Consumer<String> errorHandler) {
-    return findMatchingMethod(parentClass, methodName, argTypes, mustBeStatic, errorHandler, new AtomicBoolean());
-  }
-
-  /**
-   * <p>We need to find the best matching method based on arguments and then see if the class declaring that
-   * method is an allowed class or not to see if we are allowed to invoke it.</p>
-   * @param objClass         the class of the object on which we are invoking a method
-   * @param methodName       the name of the method
-   * @param argTypes         a list of the argument types
-   * @param mustBeStatic     true if the method call is known to be static
-   * @param errorHandler     the error handler to invoke if the method does not exist or cannot be invoked
-   * @param multipleMethods  an output parameter that is set to true if there were multiple matching methods
-   * @return
-   */
-  private Method findMatchingMethod(Class<?> objClass, String methodName, List<JactlType> argTypes, boolean mustBeStatic, Consumer<String> errorHandler, AtomicBoolean multipleMethods) {
-    List<Method> methods = Arrays.stream(objClass.getMethods())
-                                 .filter(m -> m.getName().equals(methodName))
-                                 .filter(m -> !mustBeStatic || Modifier.isStatic(m.getModifiers()))
-                                 .collect(Collectors.toList());
-
-    multipleMethods.set(methods.size() > 1);
-
-    methods = methods.stream()
-                     .filter(m -> argTypes == null || m.getParameterCount() == argTypes.size())
-                     .collect(Collectors.toList());
-
-    // Find method that matches on name and arg types
-    if (multipleMethods.get()) {
-      if (argTypes == null) {
-        errorHandler.accept("Multiple methods named " + methodName + " found in class " + objClass.getName());
-      }
-      // Try to find matching method based on exact arg types
-      List<Method> exactMethods = new ArrayList<>(); 
-      for (Method m: methods) {
-        if (paramsMatchArgs(m.getParameterTypes(), argTypes, false)) {
-          exactMethods.add(m);
-        }
-      }
-      if (exactMethods.isEmpty()) {
-        // Look for methods where arg types are "compatible"
-        List<Method> compatibleMethods = new ArrayList<>();
-        for (Method m : methods) {
-          if (paramsMatchArgs(m.getParameterTypes(), argTypes, true)) {
-            compatibleMethods.add(m);
-          }
-        }
-        methods = compatibleMethods;
-      }
-      else {
-        methods = exactMethods;
-      }
-      if (methods.size() > 1) {
-        // Eliminate methods belonging to base classes that have not been enabled
-        List<Method> enabledMethods = new ArrayList<>();
-        for (Method m: methods) {
-          if (allowHostClassLookup.test(m.getDeclaringClass().getName())) {
-            enabledMethods.add(m);
-          }
-        }
-        methods = enabledMethods;
-      }
-      if (methods.size() > 1) {
-        errorHandler.accept("Multiple methods named '" + methodName + "' with compatible parameter types found class " + objClass.getName());
-      }
-      if (methods.isEmpty()) {
-        errorHandler.accept("Could not find " + (mustBeStatic ? "static " : "") + "public method named '" + methodName + "' in class " + objClass.getName() + " with matching argument types");
-      }
-    }
-    else if (methods.size() == 1) {
-      // Make sure parameter types match
-      if (argTypes != null && !paramsMatchArgs(methods.get(0).getParameterTypes(), argTypes, true)) {
-        errorHandler.accept("Argument " + Utils.plural("type", argTypes.size()) + (argTypes.size() == 1 ? " does" : " do") + " not match parameter types for method");
-      }
-    }
-    else {
-      // No methods found
-      errorHandler.accept("Could not find " + (mustBeStatic ? "static " : "") + "public method named '" + methodName + "' in class " + objClass.getName() + " with matching argument count");
-      return null;
-    }
-    Method method = methods.get(0);
-    if (!this.allowHostClassLookup.test(method.getDeclaringClass().getName())) {
-      errorHandler.accept("Method is from base class '" + method.getDeclaringClass().getName() + "' that is not an allowed host class (see allowHostClassLookup option)");
-    }
-    return method;
-  }
-
-  public Constructor findMatchingConstructor(Class<?> parentClass, List<Expr> args, Token location) {
-    List<Constructor> constructors = Arrays.stream(parentClass.getConstructors())
-                                           .filter(c -> Modifier.isPublic(c.getModifiers()))
-                                           .filter(c -> c.getParameterCount() == args.size())
-                                           .collect(Collectors.toList());
-
-    // Find method that matches on arg types
-    List<JactlType> argTypes = new ArrayList<>(); 
-    for (Expr a: args) argTypes.add(a.type);
-    boolean multipleConstructors = constructors.size() > 1;
-    if (multipleConstructors) {
-      // Try to find matching method based on exact arg types
-      List<Constructor> exactConstructors = new ArrayList<>();
-      for (Constructor c: constructors) if (paramsMatchArgs(c.getParameterTypes(), argTypes, false)) exactConstructors.add(c);
-      constructors = exactConstructors;
-      if (constructors.isEmpty()) {
-        // Look for constructors where arg types are "compatible"
-        List<Constructor> compatibleConstructors = new ArrayList<>();
-        for (Constructor c: constructors) if (paramsMatchArgs(c.getParameterTypes(), argTypes, true)) compatibleConstructors.add(c);
-        constructors = compatibleConstructors;
-      }
-      if (constructors.size() > 1) {
-        throw new CompileError("Multiple constructors with compatible parameter types found in class " + parentClass.getName(), location);
-      }
-      if (constructors.isEmpty()) {
-        throw new CompileError("Multiple constructors in class " + parentClass.getName() + " but none match argument types", location);
-      }
-    }
-    else if (constructors.size() == 1) {
-      // Make sure parameter types match
-      if (argTypes != null && !paramsMatchArgs(constructors.get(0).getParameterTypes(), argTypes, true)) {
-        throw new CompileError("Argument " + Utils.plural("type", argTypes.size()) + (argTypes.size() == 1 ? " does" : " do") + " not match parameter types for constructor", location);
-      }
-    }
-    else {
-      throw new CompileError("Could not find public constructor in class " + parentClass.getName() + " with matching number of arguments", location);
-    }
-    return constructors.get(0);
-  }
-
+  
   public void asyncWork(Consumer<Object> completion, Continuation c, JactlScriptObject instance) {
     // Need to execute async task on some sort of blocking work scheduler and then reschedule
     // continuation back onto the event loop or non-blocking scheduler (might even need to be
@@ -1161,7 +1344,7 @@ public class JactlContext {
       this.paramTypes      = method.getParameterTypes();
       this.isStatic        = Modifier.isStatic(method.getModifiers());
       try {
-        this.methodHandle = MethodHandles.publicLookup().unreflect(method);
+        this.methodHandle = MethodHandles.publicLookup().unreflect(method).asFixedArity();
       }
       catch (IllegalAccessException e) {
         throw new RuntimeError("Error accessing method '" + method.getName() + "' of class " + clss.getName() + ": " + e.getMessage(), source, offset, e);
@@ -1183,11 +1366,25 @@ public class JactlContext {
                                                                               Object[].class));
 
         wrapperHandle = wrapperHandle.bindTo(this);
-        this.wrapperHandle = JactlMethodHandle.createHostClassHandle(methodHandle, wrapperHandle, isStatic);
+        this.wrapperHandle = JactlMethodHandle.createHostClassHandle(adaptReturnToJactlType(methodHandle), wrapperHandle, isStatic, method.isVarArgs());
       }
       catch (NoSuchMethodException | IllegalAccessException e) {
         throw new RuntimeException(e);
       }
+    }
+    
+    private static MethodHandle adaptReturnToJactlType(MethodHandle methodHandle) {
+      MethodType methodType = methodHandle.type();
+      Class<?> returnType = methodType.returnType();
+      if (returnType == short.class) { return methodHandle.asType(methodType.changeReturnType(int.class)); }
+      if (returnType == float.class) { return methodHandle.asType(methodType.changeReturnType(double.class)); }
+      if (returnType == char.class)  { return MethodHandles.filterReturnValue(methodHandle, RuntimeUtils.CHAR_TO_STRING.asMethodHandle()); }
+      // Any return type that could return a char/short/float ...
+      if (!returnType.isPrimitive() &&
+          (returnType.isAssignableFrom(Character.class) || returnType.isAssignableFrom(Short.class) || returnType.isAssignableFrom(Float.class))) {
+        return MethodHandles.filterReturnValue(methodHandle.asType(methodType.changeReturnType(Object.class)), RuntimeUtils.CONVERT_TO_JACTL_TYPE.asMethodHandle());
+      }
+      return methodHandle;
     }
     
     public boolean isMultipleMethods() {
@@ -1220,24 +1417,22 @@ public class JactlContext {
           }
         }
 
-        if (paramCount != args.length) {
-          throw new RuntimeError("Expected " + paramCount + Utils.plural(" argument", paramCount) + " but got " + args.length, source, offset);
+        if (method.isVarArgs()) {
+          if (args.length < paramCount - 1) {
+            throw new RuntimeError("Expected at least " + (paramCount-1) + Utils.plural(" argument", paramCount-1) + " but got " + args.length, source, offset);
+          }
         }
-
-        // Check types and fill in any missing default values where value not supplied
-        Object[] argVals = new Object[Math.max(paramCount, args.length + (isStatic ? 0 : 1))];
-        int i = 0;
-        if (!isStatic) {
-          argVals[i++] = obj;
+        else {
+          if (paramCount != args.length) {
+            throw new RuntimeError("Expected " + paramCount + Utils.plural(" argument", paramCount) + " but got " + args.length, source, offset);
+          }
         }
-        for (int p = 0; p < paramCount; p++) {
-          argVals[i++] = RuntimeUtils.castTo(paramTypes[p], args[p], true, source, offset);
-        }
-        args = argVals;
+        
+        args = RuntimeUtils.createArgs(args, isStatic, obj, paramCount, paramTypes, method.isVarArgs(), source, offset);
       }
 
       try {
-        return methodHandle.invokeWithArguments(args);
+        return RuntimeUtils.convertToJactlType(methodHandle.invokeWithArguments(args));
       }
       catch (Continuation cont) {
         throw cont;

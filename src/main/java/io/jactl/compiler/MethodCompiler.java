@@ -30,6 +30,7 @@ import java.lang.reflect.*;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,6 +42,7 @@ import static io.jactl.JactlType.BYTE;
 import static io.jactl.JactlType.CLASS;
 import static io.jactl.JactlType.DECIMAL;
 import static io.jactl.JactlType.DOUBLE;
+import static io.jactl.JactlType.FLOAT;
 import static io.jactl.JactlType.INT;
 import static io.jactl.JactlType.LIST;
 import static io.jactl.JactlType.LONG;
@@ -233,8 +235,11 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   public static final MethodRef THROWABLE_GET_MESSAGE_METHOD   = Utils.getMethod(Throwable.class, "getMessage");
   public static final MethodRef BOOLEAN_VALUE_METHOD           = Utils.getMethod(Boolean.class, "booleanValue");
   public static final MethodRef BYTE_VALUE_METHOD              = Utils.getMethod(Byte.class, "byteValue");
+  public static final MethodRef CHAR_VALUE_METHOD              = Utils.getMethod(Character.class, "charValue");
+  public static final MethodRef SHORT_VALUE_METHOD             = Utils.getMethod(Short.class, "shortValue");
   public static final MethodRef INT_VALUE_METHOD               = Utils.getMethod(Integer.class, "intValue");
   public static final MethodRef LONG_VALUE_METHOD              = Utils.getMethod(Long.class, "longValue");
+  public static final MethodRef FLOAT_VALUE_METHOD             = Utils.getMethod(Float.class, "floatValue");
   public static final MethodRef DOUBLE_VALUE_METHOD            = Utils.getMethod(Double.class, "doubleValue");
   public static final MethodRef DOUBLE_COMPARE_METHOD          = Utils.getMethod(Double.class, "compare", double.class, double.class);
   public static final MethodRef NUMBER_BYTE_VALUE_METHOD       = Utils.getMethod(Number.class, "byteValue");
@@ -2626,13 +2631,13 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     }
 
     // Check for host class method
-    if (parentType.is(CLASS, INSTANCE) && parentType.isHostClass()) {
+    if (parentType.is(CLASS, INSTANCE) && parentType.isHostClass() && !expr.hostClassRuntimeLookup) {
       Class<?> hostClass = parentType.getJavaClass();
       List<JactlType> argTypes = new ArrayList<>(); 
       for (Expr arg : expr.args) {
         argTypes.add(arg.type);
       }
-      Method m = classCompiler.context.findMatchingMethod(hostClass, expr.methodName, argTypes, parentType.is(CLASS), msg -> { throw new CompileError(msg, expr.location); });
+      Method m = expr.hostClassMethod;
       boolean isStatic = Modifier.isStatic(m.getModifiers());
       if (isStatic && !parentType.is(CLASS)) {
         popVal();
@@ -2640,17 +2645,14 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       if (!isStatic && expr.parent.couldBeNull) {
         if (!expr.accessOperator.is(QUESTION_DOT)) {
           throwIfNull("Cannot invoke method on null object", expr.location);
-          compileAndConvert(expr.args, m.getParameterTypes());
+          compileAndConvert(expr.args, m.getParameterTypes(), m.isVarArgs());
           invokeAndCatchRuntimeException(hostClass, m, getTypeFromClass(m.getReturnType()), expr.location);
-          if (m.getReturnType().equals(void.class)) {
-            loadConst(null);
-          }
         }
         else {
           int parentSlot = stack.allocateSlot(parentType);
           dupVal();
           storeLocal(parentSlot);
-          compileAndConvert(expr.args, m.getParameterTypes());
+          compileAndConvert(expr.args, m.getParameterTypes(), m.isVarArgs());
           emitIf(false, IfTest.IS_NULL,
                  () -> loadLocal(parentSlot),
                  () -> {
@@ -2659,23 +2661,20 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                  },
                  () -> {
                    invokeAndCatchRuntimeException(hostClass, m, getTypeFromClass(m.getReturnType()), expr.location);
-                   if (m.getReturnType() == void.class) {
-                     loadConst(null);
-                   }
                  });
           stack.freeSlot(parentSlot);
         }
       }
       else {
-        compileAndConvert(expr.args, m.getParameterTypes());
+        compileAndConvert(expr.args, m.getParameterTypes(), m.isVarArgs());
         invokeAndCatchRuntimeException(hostClass, m, getTypeFromClass(m.getReturnType()), expr.location);
-        if (m.getReturnType().equals(void.class)) {
-          loadConst(null);
-        }
       }
       return null;
     }
 
+    boolean isAsync = asyncEnabled() && !expr.hostClassRuntimeLookup;
+    boolean isStatic = expr.parent.type.is(CLASS);
+    
     // Since we couldn't call method directly it means that either we didn't know type of parent at
     // compile time or we couldn't find a method of that name. If we didn't know type of parent we
     // will attempt to get the method handle for the field by doing a method lookup and if no method
@@ -2685,19 +2684,27 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     // the method directly. We fall back to MethodHandle if all else fails.
     if (classCompiler.context.invokeDynamic && !isNamedArgs(expr.args)) {
      // Use invokeDynamic for fast runtime performance after initial bootstrap
-      MethodType methodType = getTypeForMethodCall(Object.class, expr.args);
-      int argCount          = expr.args.size() + 1;  // size + target
-      Handle bsmHandle      = new Handle(H_INVOKESTATIC, Type.getInternalName(InvokeDynamicBootstrap.class), "bootstrapMethodOrField",
-                                         "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;II)Ljava/lang/invoke/CallSite;",
-                                         false);
+      MethodType methodType = getTypeForMethodCall(isStatic, Object.class, expr.args);
+      int argCount          = expr.args.size() + (isStatic ? 0 : 1);  // size + target
+      Handle bsmHandle      = isStatic ? new Handle(H_INVOKESTATIC, Type.getInternalName(InvokeDynamicBootstrap.class), "bootstrapStaticHostMethod",
+                                                    "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/Class;Ljava/lang/String;II)Ljava/lang/invoke/CallSite;",
+                                                    false) 
+                                       : new Handle(H_INVOKESTATIC, Type.getInternalName(InvokeDynamicBootstrap.class), "bootstrapMethodOrField",
+                                                    "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;II)Ljava/lang/invoke/CallSite;",
+                                                    false);
       
-      Runnable emitInvokeDynamic = () -> invokeMaybeAsync(asyncEnabled(), ANY, 1, expr.location,
+      Runnable emitInvokeDynamic = () -> invokeMaybeAsync(isAsync, ANY, isStatic ? 0 : 1, expr.location,
                                                           () -> {
                                                             expr.args.forEach(this::compile);
                                                           },
                                                           () -> {
                                                             expect(argCount);
-                                                            mv.visitInvokeDynamicInsn(expr.methodName, methodType.toMethodDescriptorString(), bsmHandle, ((Token)expr.methodNameLocation).getSource(), ((Token)expr.methodNameLocation).getOffset(), !insideTryCatchNullError() ? 1 : 0);
+                                                            if (isStatic) {
+                                                              mv.visitInvokeDynamicInsn(expr.methodName, methodType.toMethodDescriptorString(), bsmHandle, Type.getType(expr.parent.type.getJavaClass()), ((Token) expr.methodNameLocation).getSource(), ((Token) expr.methodNameLocation).getOffset(), !insideTryCatchNullError() ? 1 : 0);
+                                                            }
+                                                            else {
+                                                              mv.visitInvokeDynamicInsn(expr.methodName, methodType.toMethodDescriptorString(), bsmHandle, ((Token) expr.methodNameLocation).getSource(), ((Token) expr.methodNameLocation).getOffset(), !insideTryCatchNullError() ? 1 : 0);
+                                                            }
                                                             popType(argCount);
                                                             pushType(ANY);
                                                           });
@@ -2709,7 +2716,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         }
         else {
           // Access via QUESTION_DOT
-          emitIf(asyncEnabled(), IfTest.IS_NOTNULL, () -> dupVal(), () -> emitInvokeDynamic.run(), () -> {});
+          emitIf(isAsync, IfTest.IS_NOTNULL, () -> dupVal(), () -> emitInvokeDynamic.run(), () -> {});
         }
       }
       else {
@@ -2717,12 +2724,20 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         emitInvokeDynamic.run();
       }
     }
+    else if (isStatic && expr.hostClassRuntimeLookup) { 
+      loadConst(expr.parent.type);
+      loadConst(expr.methodName);
+      loadLocation(expr.methodNameLocation);
+      loadArgsAsObjectArr(expr.args);
+      invokeMethod(InvokeDynamicBootstrap.INVOKE_STATIC_HOST_METHOD);
+      checkCast(expr.type);
+    }
     else {
       Runnable invoker = () -> {
-        invokeMaybeAsync(asyncEnabled(), ANY, 0, expr.location,
+        invokeMaybeAsync(isAsync, ANY, 0, expr.location,
                          () -> {
                            loadConst(expr.methodName);
-                           loadConst(!expr.parent.type.is(ANY));              // Whether must be field
+                           loadConst(!expr.parent.type.is(ANY) && !expr.hostClassRuntimeLookup);   // Whether must be field
                            loadConst(expr.accessOperator.is(QUESTION_DOT));   // whether x?.a() or x.a()
                            loadArgsAsObjectArr(expr.args);
                            loadConst(!insideTryCatchNullError());
@@ -2731,7 +2746,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                          () -> invokeMethod(RuntimeUtils.INVOKE_METHOD_OR_FIELD_METHOD));
       };
       if (expr.accessOperator.is(QUESTION_DOT) && expr.parent.couldBeNull) {
-        emitIf(asyncEnabled(), true, IfTest.IS_NOTNULL,
+        emitIf(isAsync, true, IfTest.IS_NOTNULL,
                () -> dupVal(), 
                invoker, 
                () -> checkCast(expr.type.boxed()));
@@ -2745,14 +2760,35 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       // If we are not chaining method calls then it is possible that the method we just invoked returned
       // an Iterator and since Iterators are not standard types we need to convert into a List to make the
       // result usable by other code.
-      convertIteratorToList(asyncEnabled(), expr.location);
+      convertIteratorToList(isAsync, expr.location);
     }
     return null;
   }
 
   private void invokeAndCatchRuntimeException(Class<?> hostClass, Executable m, JactlType returnType, Token location) {
     tryCatch(RuntimeException.class, false,
-             () -> invokeMethod(hostClass, m, returnType),
+             () -> {
+               invokeMethod(hostClass, m, returnType);
+               if (m instanceof Method) {
+                 if (returnType.is(VOID)) {
+                   loadConst(null);
+                 }
+                 else if (peek().isBoxed()) {
+                   JactlType convertedType = Utils.hostToJactlType(peek());
+                   emitIf(false, IfTest.IS_NULL,
+                          () -> dupVal(),
+                          () -> checkCast(convertedType),   // pass null through for boxed types
+                          () -> {
+                            unboxAlways();
+                            convertFromCharShortFloat();
+                            box();
+                          });
+                 }
+                 else {
+                   convertFromCharShortFloat();
+                 }
+               }
+             },
              () -> {
                int temp = stack.saveInTemp();
                mv.visitTypeInsn(NEW, "io/jactl/runtime/RuntimeError");
@@ -3834,37 +3870,46 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       if (type.isHostClass()) {
         // For host class instances we have to call the actual constructor with any args
         Class<?> javaClass = type.getJavaClass();
-        Constructor constructor = classCompiler.context.findMatchingConstructor(javaClass, args, location);
-        
-        // If we have any async args we need to evaluate them first because we can't save the state
-        // of an uninitialised instance. Normally we would just rely on invokeMaybeAsync() to take
-        // care of preserving the stack and any locals but a freshly "newed" instance (before call to
-        // to "<init>" can't be saved. It must be initialised first.
-        boolean asyncArgs = false;
-        for (Expr arg : args) {
-          if (arg.isAsync) {
-            asyncArgs = true;
-          }
-        }
-        if (asyncArgs) {
-          compileAndConvert(args, constructor.getParameterTypes());
-          // Save args (in reverse order since they are on a stack)
-          List<Integer> argSlots = IntStream.range(0, args.size()).map(i -> stack.saveInTemp()).boxed().collect(Collectors.toList());
-          _newInstance(type.getInternalName(), type.isHostClass());
-          pushType(type);
-          dupVal();
-          // Restore args using argSlots in reverse order
-          for (int i = argSlots.size() - 1; i >= 0; i--) {
-            loadLocal(argSlots.get(i));
-          }
-          invokeAndCatchRuntimeException(javaClass, constructor, VOID, location);
+        Constructor constructor = (Constructor)classCompiler.context.findMatchingHostClassConstructor(javaClass, JactlContext.getJactlTypes(args), err -> { throw new CompileError(err, location); });
+
+        if (constructor == null) {
+          loadConst(javaClass);
+          loadLocation(location);
+          loadArgsAsObjectArr(args);
+          invokeMethod(RuntimeUtils.INVOKE_HOST_CONSTRUCTOR);
+          checkCast(type);
         }
         else {
-          _newInstance(type.getInternalName(), type.isHostClass());
-          pushType(type);
-          dupVal();
-          compileAndConvert(args, constructor.getParameterTypes());
-          invokeAndCatchRuntimeException(javaClass, constructor, VOID, location);
+          // If we have any async args we need to evaluate them first because we can't save the state
+          // of an uninitialised instance. Normally we would just rely on invokeMaybeAsync() to take
+          // care of preserving the stack and any locals but a freshly "newed" instance (before call to
+          // to "<init>" can't be saved. It must be initialised first.
+          boolean asyncArgs = false;
+          for (Expr arg : args) {
+            if (arg.isAsync) {
+              asyncArgs = true;
+            }
+          }
+          if (asyncArgs) {
+            compileAndConvert(args, constructor.getParameterTypes(), constructor.isVarArgs());
+            // Save args (in reverse order since they are on a stack)
+            List<Integer> argSlots = IntStream.range(0, args.size()).map(i -> stack.saveInTemp()).boxed().collect(Collectors.toList());
+            _newInstance(type.getInternalName(), type.isHostClass());
+            pushType(type);
+            dupVal();
+            // Restore args using argSlots in reverse order
+            for (int i = argSlots.size() - 1; i >= 0; i--) {
+              loadLocal(argSlots.get(i));
+            }
+            invokeAndCatchRuntimeException(javaClass, constructor, VOID, location);
+          }
+          else {
+            _newInstance(type.getInternalName(), type.isHostClass());
+            pushType(type);
+            dupVal();
+            compileAndConvert(args, constructor.getParameterTypes(), constructor.isVarArgs());
+            invokeAndCatchRuntimeException(javaClass, constructor, VOID, location);
+          }
         }
       }
       else if (type.is(INSTANCE)) {
@@ -3875,13 +3920,117 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     }
   }
   
-  private void compileAndConvert(List<Expr> args, Class<?>[] types) {
+  private void compileAndConvert(List<Expr> args, Class<?>[] types, boolean isVarArgs) {
+    boolean storeInVarArgs = false;  // current arg needs to be stored in var args array
+    JactlType arrType = null;
+    int varArgsArrSlot = -1;
+    if (isVarArgs && args.size() == types.length) {
+      // Check if last arg is already an array of appropriate type or not
+      JactlType lastArgType = args.get(args.size() - 1).type;
+      JactlType varArgsType = classCompiler.context.typeFromClass(types[types.length - 1]);
+      if (lastArgType.is(ARRAY) && lastArgType.getArrayElemType().isConvertibleTo(varArgsType.getArrayElemType(), true)) {
+        isVarArgs = false;   // No special processing needed
+      }
+    }
+      
+    if (isVarArgs) {
+      // Create our array object and add args to array
+      arrType = getTypeFromClass(types[types.length - 1]);
+      _loadConst(args.size() - types.length + 1);      // size of varArgs array
+      Utils.newArray(mv, arrType, 1);
+      pushType(arrType);
+      varArgsArrSlot = stack.allocateSlot(arrType);
+      storeLocal(varArgsArrSlot);
+    }
+    int arrIdx = 0;
+    JactlType paramType = null;
     for (int i = 0; i < args.size(); i++) {
+      if (!isVarArgs || i < types.length - 1) {
+        paramType = getTypeFromClass(types[i]);
+      }
+      else if (isVarArgs && i == types.length - 1) {
+        storeInVarArgs = true;
+        paramType = arrType.getArrayElemType();
+      }
+      JactlType jactlType = paramType;
+      switch (paramType.getType()) {
+        case CHAR:  jactlType = STRING; break;
+        case SHORT: jactlType = INT;    break;
+        case FLOAT: jactlType = DOUBLE; break;
+      }
+      if (paramType.isBoxed() && !jactlType.isBoxed()) {
+        jactlType = jactlType.boxed();
+      }
+      desiredType = jactlType;
       Expr arg = args.get(i);
-      JactlType argType = getTypeFromClass(types[i]);
-      desiredType = argType;
       compile(arg);
-      convertTo(argType, arg, true, arg.location);
+      convertTo(jactlType, arg, true, arg.location);
+      if (paramType != jactlType) {
+        if (paramType.isBoxed()) {
+          JactlType finalParamType = paramType;
+          emitIf(false, IfTest.IS_NULL,
+                 () -> dupVal(),
+                 () -> checkCast(finalParamType),   // pass null through for boxed types
+                 () -> {
+                   unboxAlways();
+                   convertToCharShortFloat(finalParamType, arg);
+                   box();
+                 });
+        }
+        else {
+          convertToCharShortFloat(paramType, arg);
+        }
+      }
+      if (storeInVarArgs) {
+        loadLocal(varArgsArrSlot);
+        swap();
+        loadConst(arrIdx++);
+        swap();
+        Utils.storeArrayElement(mv, paramType);
+        popType(3);
+      }
+    }
+    if (isVarArgs) {
+      loadLocal(varArgsArrSlot);
+    }
+    stack.freeSlot(varArgsArrSlot);
+  }
+
+  private void convertToCharShortFloat(JactlType argType, Expr arg) {
+    switch (argType.getType()) {
+      case CHAR:
+        loadLocation(arg.location);
+        invokeMethod(RuntimeUtils.STRING_TO_CHAR);
+        break;
+      case SHORT:
+        mv.visitInsn(I2S);
+        setStackType(SHORT);
+        break;
+      case FLOAT:
+        mv.visitInsn(D2F);
+        setStackType(FLOAT);
+        break;
+    }
+  }
+
+  private void convertFromCharShortFloat() {
+    JactlType type = peek();
+    switch (type.getType()) {
+      case CHAR:
+        invokeMethod(RuntimeUtils.CHAR_TO_STRING);
+        break;
+      case SHORT:
+        // Nothing to do
+        setStackType(INT);
+        break;
+      case FLOAT:
+        mv.visitInsn(F2D);
+        setStackType(DOUBLE);
+        break;
+      case NUMBER:
+      case ANY:
+        invokeMethod(RuntimeUtils.CONVERT_TO_JACTL_TYPE);
+        break;
     }
   }
 
@@ -4019,10 +4168,12 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     return MethodType.methodType(returnType, paramClasses);
   }
 
-  public static MethodType getTypeForMethodCall(Class<?> returnType, List<Expr> exprs) {
-    Class[] paramClasses = new Class[exprs.size() + 1];
+  public static MethodType getTypeForMethodCall(boolean isStatic, Class<?> returnType, List<Expr> exprs) {
+    Class[] paramClasses = new Class[exprs.size() + (isStatic ? 0 : 1)];
     int idx = 0;
-    paramClasses[idx++] = Object.class;        // the target object
+    if (!isStatic) {
+      paramClasses[idx++] = Object.class;        // the target object
+    }
     for (int i = 0; i < exprs.size(); i++) {
       JactlType type = exprs.get(i).type;
       // Map byte to short to avoid issues with Jactl using unsigned bytes
@@ -4238,11 +4389,20 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         _loadConst(255);
         mv.visitInsn(IAND);
         break;
+      case CHAR:
+        invokeMethod(CHAR_VALUE_METHOD);
+        break;
+      case SHORT:
+        invokeMethod(SHORT_VALUE_METHOD);
+        break;
       case INT:
         invokeMethod(INT_VALUE_METHOD);
         break;
       case LONG:
         invokeMethod(LONG_VALUE_METHOD);
+        break;
+      case FLOAT:
+        invokeMethod(FLOAT_VALUE_METHOD);
         break;
       case DOUBLE:
         invokeMethod(DOUBLE_VALUE_METHOD);
@@ -4758,7 +4918,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     if (peek().is(type)) {
       return null;
     }
-    if (peek().is(ANY,LIST,ARRAY) || (peek().is(STRING) && type.getArrayElemType().is(BYTE))) {
+    if (peek().is(ANY,LIST,ARRAY) || (peek().is(STRING) && type.getArrayElemType().is(BYTE,CHAR))) {
       expect(1);
       loadConst(type);
       loadConst(isCast);

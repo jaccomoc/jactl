@@ -268,7 +268,7 @@ public class BaseTest {
     }
   }
 
-  private static void checkEqual(Object expected, Object result) {
+  protected static void checkEqual(Object expected, Object result) {
     if (expected instanceof String && ((String) expected).startsWith("#")) {
       expected = new BigDecimal(((String) expected).substring(1));
     }

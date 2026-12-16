@@ -20,6 +20,8 @@ package io.jactl.runtime;
 import io.jactl.JactlContext;
 import io.jactl.Pair;
 import io.jactl.Properties;
+import io.jactl.Utils;
+import io.jactl.compiler.MethodRef;
 import org.objectweb.asm.Type;
 
 import java.lang.invoke.*;
@@ -168,7 +170,24 @@ public class InvokeDynamicBootstrap {
     cs.setTarget(makeMethodOrFieldAdapter(siteType, cs, methodOrField, lookup, source, offset, captureStackTraces == 1));
     return cs;
   }
-  
+
+  public static CallSite bootstrapStaticHostMethod(MethodHandles.Lookup lookup, String name, MethodType siteType,
+                                                   Class<?> hostClass, String source, int offset, int captureStackTraces) throws Exception {
+    MethodHandle invoker = MethodHandles.lookup().findStatic(InvokeDynamicBootstrap.class, "invokeStaticHost",
+                                                             MethodType.methodType(Object.class, Class.class, String.class, String.class, int.class, Object[].class));
+    MethodHandle target = MethodHandles.insertArguments(invoker, 0, hostClass, name, source, offset)
+                                       .asCollector(Object[].class, siteType.parameterCount())
+                                       .asType(siteType);           // boxes the primitive args (D, I, ...)                                                                                                       
+    return new ConstantCallSite(target);
+  }
+
+  public static final MethodRef INVOKE_STATIC_HOST_METHOD = Utils.getMethod(InvokeDynamicBootstrap.class, "invokeStaticHost", Class.class, String.class, String.class, int.class, Object[].class);
+  public static Object invokeStaticHost(Class<?> hostClass, String name, String source, int offset, Object[] args) throws Throwable {
+    JactlContext ctx = RuntimeState.getState().getContext();
+    JactlMethodHandle h = ctx.lookupStaticWrapperForHostClass(hostClass, name, args, source, offset);   // the arg-aware overload from earlier                                                                    
+    return h.invoke(null, source, offset, args); 
+  }
+
   // Used for calls to x op y
   // On stack: Object x, Object y
   public static CallSite bootstrapBinaryOp(MethodHandles.Lookup lookup, String name, MethodType siteType,
@@ -307,18 +326,26 @@ public class InvokeDynamicBootstrap {
     // parameters that are of type Object.class since no coercion is done so argument type changing has no effect.
     MethodHandle guard = createGuard(jmh, siteType, adapted.type(), args);
 
+    JactlContext     jactlContext = RuntimeState.getState().getContext();
+    FunctionDescriptor func = null; 
+
     // We need to fill in default values for optional parameters that haven't been supplied so look for
     // FunctionDescriptor for the closure/function/method being invoked.
-    MethodHandleInfo info         = lookup.revealDirect(underlying); 
-    Class<?>         clss         = info.getDeclaringClass();
-    String           methodName   = info.getName();
-    JactlContext     jactlContext = RuntimeState.getState().getContext();
-    // Search for:
-    // 1. method/closure in user class/script class
-    JactlClassDescriptor desc = jactlContext.getClassDescriptor(Type.getInternalName(clss));
-    // 2. built-in function in registered class
-    if (desc == null) { desc = jactlContext.getRegisteredClasses().getClassDescriptor(clss); }
-    FunctionDescriptor func = desc == null ? null : desc.getMethod(methodName);
+    MethodHandleInfo info;
+    try {
+      info = lookup.revealDirect(underlying);
+      Class<?>         clss         = info.getDeclaringClass();
+      String           methodName   = info.getName();
+      // Search for:
+      // 1. method/closure in user class/script class
+      JactlClassDescriptor desc = jactlContext.getClassDescriptor(Type.getInternalName(clss));
+      // 2. built-in function in registered class
+      if (desc == null) { desc = jactlContext.getRegisteredClasses().getClassDescriptor(clss); }
+      func = desc == null ? null : desc.getMethod(methodName);
+    }
+    catch (IllegalArgumentException ignore) {
+      // Ignore since this is probably a host class for which there is no FunctionDescriptor anyway
+    }
     boolean directInvoke = true;
     if (func != null) {
       // Check for default values
@@ -339,6 +366,12 @@ public class InvokeDynamicBootstrap {
 
     // Use slow path so we get timeout checking for sync invocations
     if (jmh.isBlocking() && !jactlContext.isAsync) {
+      directInvoke = false;
+    }
+    
+    // Var args use wrapper to get proper handling for var args
+    // argument (e.g. wrapping null and not wrapping array vals)
+    if (jmh.isVarArgs()) {
       directInvoke = false;
     }
     
@@ -415,6 +448,10 @@ public class InvokeDynamicBootstrap {
         }
         if (jmh == null) {
           // No method for this class so fallback to default mechanism that will throw appropriate error
+          cs.setTarget(MethodHandles.guardWithTest(isSameClass, makeMethodOrFieldInvoker(siteType, methodOrField, source, offset, captureStackTraces), fallback));
+        }
+        else if (jmh.isVarArgs()) {
+          // For varArgs methods use default mechanism that knows how to wrap varArgs parameter
           cs.setTarget(MethodHandles.guardWithTest(isSameClass, makeMethodOrFieldInvoker(siteType, methodOrField, source, offset, captureStackTraces), fallback));
         }
         else {

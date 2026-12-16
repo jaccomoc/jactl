@@ -26,6 +26,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.*;
 import java.util.stream.Collectors;
 
@@ -1205,7 +1206,7 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
 
           if (parent.type.isHostClass()) {
             // NOTE: find matching method name or throw if no such method
-            jactlContext.findMatchingMethod(parent.type.getJavaClass(), fieldName, null, false, msg -> new CompileError(msg, field.location));
+            jactlContext.findMatchingHostClassMethod(parent.type.getJavaClass(), fieldName, null, false, msg -> new CompileError(msg, field.location));
             return Pair.of(FUNCTION, Pair.of(false, false));
           }
           
@@ -2215,12 +2216,16 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
           error("Host class method invocation does not support named arguments", expr.leftParen);
           return expr.type = ANY;
         }
-        List<JactlType> argTypes = new ArrayList<>();
-        for (Expr arg: expr.args) {
-          argTypes.add(arg.type);
+        List<JactlType> argTypes    = JactlContext.getJactlTypes(expr.args);
+        AtomicBoolean multipleMatch = new AtomicBoolean(false);
+        Method m = jactlContext.findMatchingHostClassMethod(parentType.getJavaClass(), expr.methodName, argTypes, parentType.is(CLASS), msg -> { throw new CompileError(msg, expr.location); }, true, multipleMatch);
+        if (m == null) {
+          // Multiple matching methods and we had an arg with type ANY so defer resolution until runtime
+          expr.hostClassRuntimeLookup = true;
+          return expr.type = ANY;
         }
-        Method m = jactlContext.findMatchingMethod(parentType.getJavaClass(), expr.methodName, argTypes, parentType.is(CLASS), msg -> { throw new CompileError(msg, expr.location); });
-        return expr.type = jactlContext.typeFromClass(m.getReturnType());
+        expr.hostClassMethod = m;
+        return expr.type = Utils.hostToJactlType(jactlContext.typeFromClass(m.getReturnType()));
       }
       
       FunctionDescriptor descriptor = lookupMethod(parentType, expr.methodName);

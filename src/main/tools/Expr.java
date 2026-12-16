@@ -29,6 +29,7 @@
 package io.jactl;
 
 import java.util.*;
+import java.lang.reflect.Method;
 
 import io.jactl.runtime.JactlClassDescriptor;
 import io.jactl.runtime.SourceLocation;
@@ -257,6 +258,11 @@ class Expr extends JactlUserDataHolder {
     boolean @isMethodCallTarget = false;
     
     boolean @forInIterator = false;  // true if used as iterator in "for (i in ...)"
+    
+    // For host method lookups when we have multiple choices at compile time and
+    // need runtime types to select the right method
+    boolean @hostClassRuntimeLookup = false;
+    Method  @hostClassMethod = null;
   }
 
   class Literal extends Expr {

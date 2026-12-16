@@ -21,6 +21,8 @@ import io.jactl.JactlContext;
 import io.jactl.JactlType;
 import org.objectweb.asm.Type;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
@@ -34,7 +36,7 @@ public class MethodRef {
   public final Class<?>[] parameterTypes;
   private final JactlType returnType;
   private final Class<?>  returnClass;
-  
+  private volatile MethodHandle methodHandle;
   
   public MethodRef(Method method) {
     this.method            = method;
@@ -49,6 +51,18 @@ public class MethodRef {
     
     // Set return type if it is a built-in type
     returnType       = JactlType.builtinTypeFromClass(returnClass);
+  }
+  
+  public MethodHandle asMethodHandle() {
+    if (methodHandle == null) {
+      try {
+        methodHandle = MethodHandles.lookup().unreflect(method);
+      }
+      catch (IllegalAccessException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+    return methodHandle;
   }
   
   public JactlType getReturnType(JactlContext ctx) {

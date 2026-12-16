@@ -20,9 +20,8 @@ package io.jactl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.math.BigDecimal;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -399,14 +398,17 @@ public class HostClassTests extends BaseTest {
     testError("def y = bindingVar; def m = [:]; y.processMap(null)", "NullPointerException");
     test("def y = bindingVar; y.listMethod(null)", null);
     test("def y = bindingVar; y.process2(null)", "prefix: null");
-    testError("def y = bindingVar; y.process2(null, 1)", "cannot cast null value to int");
+    testError("def y = bindingVar; y.process2(null, 1)", "matching argument types");
     test("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process2(null); x.process2(1,2)", "prefix: 1: 2");
     testError("def x = new io.jactl.HostClassTests.NewType('prefix'); x.process2([a:1],2)", "could not find public method");
   }
 
-  private static Object evalTyped(JactlContext ctx, String script, Class<?> declared, Object value) {
-    return Jactl.compileScript(script, new HashMap() {{ put("x", Jactl.type(declared)); }}, ctx)
-                .eval(new HashMap() {{ put("x", value); }});
+  private Object evalTyped(JactlContext ctx, String code, Class<?> declared, Object value) {
+    JactlScript script = Jactl.compileScript(code, new HashMap() {{ put("x", Jactl.type(declared)); }}, ctx);
+    Object result = script.eval(new HashMap() {{ put("x", value); }});
+    Object result2 = script.eval(new HashMap() {{ put("x", value); }});
+    checkEqual(result, result2);
+    return result2;
   }
 
   private static void assertNotAllowed(Runnable r) {
@@ -416,6 +418,16 @@ public class HostClassTests extends BaseTest {
     }
     catch (RuntimeException e) {
       assertTrue(e.getMessage().contains("not allowed") || e.getMessage().contains("not an allowed class"), e.getMessage());
+    }
+  }
+
+  private static void assertError(String msg, Runnable r) {
+    try { 
+      r.run();
+      fail("Expected error");
+    }
+    catch (RuntimeException e) {
+      assertTrue(e.getMessage().toLowerCase().contains(msg.toLowerCase()));
     }
   }
 
@@ -452,6 +464,22 @@ public class HostClassTests extends BaseTest {
     public String boxed2(Integer i, Long l)  { return "boxed2(" + i + "," + l + ")"; }
     public Boolean retNullBool()             { return null; }
     public Integer retNullInt()              { return null; }
+    public char unboxedChar(char c)          { return c; }
+    public Character boxedChar(Character c)  { return c; }
+    public short unboxedShort(short s)       { return s; }
+    public Short boxedShort(Short s)         { return s; }
+    public float unboxedFloat(float f)       { return f; }
+    public Float boxedFloat(Float f)         { return f; }
+    public Object boxedCharObject(Character c) { return c; }
+    public Object boxedShortObject(Short s)    { return s; }
+    public Object boxedFloatObject(Float f)    { return f; }
+    public Number boxedShortNumber(Short s)    { return s; }
+    public Number boxedFloatNumber(Float f)    { return f; }
+    public Number numberArg(Number n)        { return n; }
+    public char[] charArray(char[] a)        { return a; }
+    public char[] retCharArray(char a)       { return new char[] { a }; }
+    public boolean isDigit(char c)           { return Character.isDigit(c); }
+    public boolean isDigit(int c)            { return Character.isDigit(c); }
   }
 
   @Test public void typedGlobalBoxedParams() {
@@ -476,7 +504,7 @@ public class HostClassTests extends BaseTest {
       assertEquals(null,             evalTyped(ctx, "x.retNullInt()", BoxedType.class, b));
       assertEquals("n",              evalTyped(ctx, "x.retNullBool() ? 'y' : 'n'", BoxedType.class, b));
       assertEquals("boxedI(123)",    evalTyped(ctx, "x.boxedI(123L)",  BoxedType.class, b));
-      assertEquals("unboxedI(123)",    evalTyped(ctx, "def y = x ; y.unboxedI(123L)",  BoxedType.class, b));
+      assertEquals("unboxedI(123)",  evalTyped(ctx, "def y = x ; y.unboxedI(123L)",  BoxedType.class, b));
       assertEquals("boxedI(123)",    evalTyped(ctx, "def y = x ; y.boxedI(123L)",  BoxedType.class, b));
       try {
         evalTyped(ctx, "x.retNullInt() + 1", BoxedType.class, b);
@@ -485,6 +513,360 @@ public class HostClassTests extends BaseTest {
       catch (JactlError e) {
         assertTrue(e.getMessage().toLowerCase().contains("null"), e.getMessage());
       }
+    }
+  }
+  
+  @Test public void charShortFloatTypes() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests"))
+                                     .checkClasses(true)
+                                     //.debug(1)
+                                     .build();
+      BoxedType b = new BoxedType();
+
+      assertEquals(12345,    evalTyped(ctx, "x.numberArg(12345)",  BoxedType.class, b));
+
+      assertEquals(true,     evalTyped(ctx, "x.isDigit('5')",  BoxedType.class, b));
+      
+      assertEquals(12345,    evalTyped(ctx, "x.unboxedShort(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "x.boxedShort(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; y.unboxedShort(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; y.boxedShort(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def f = x.unboxedShort; f(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def f = x.boxedShort; f(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; def f = y.unboxedShort; f(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; def f = y.boxedShort; f(12345)",  BoxedType.class, b));
+
+      assertEquals(12346,    evalTyped(ctx, "x.unboxedShort(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "x.boxedShort(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; y.unboxedShort(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; y.boxedShort(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def f = x.unboxedShort; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def f = x.boxedShort; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; def f = y.unboxedShort; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; def f = y.boxedShort; f(12345) + 1",  BoxedType.class, b));
+
+      assertEquals(12345,    evalTyped(ctx, "x.boxedShortObject(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; y.boxedShortObject(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def f = x.boxedShortObject; f(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; def f = y.boxedShortObject; f(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "x.boxedShortNumber(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; y.boxedShortNumber(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def f = x.boxedShortNumber; f(12345)",  BoxedType.class, b));
+      assertEquals(12345,    evalTyped(ctx, "def y = x; def f = y.boxedShortNumber; f(12345)",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "x.boxedShortObject(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; y.boxedShortObject(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def f = x.boxedShortObject; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; def f = y.boxedShortObject; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "x.boxedShortNumber(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; y.boxedShortNumber(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def f = x.boxedShortNumber; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "def y = x; def f = y.boxedShortNumber; f(12345) + 1",  BoxedType.class, b));
+
+      assertEquals(12345.0D,    evalTyped(ctx, "x.unboxedFloat(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "x.boxedFloat(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; y.unboxedFloat(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; y.boxedFloat(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def f = x.unboxedFloat; f(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def f = x.boxedFloat; f(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; def f = y.unboxedFloat; f(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; def f = y.boxedFloat; f(12345)",  BoxedType.class, b));
+
+      assertEquals(12346.0D,    evalTyped(ctx, "x.unboxedFloat(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "x.boxedFloat(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; y.unboxedFloat(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; y.boxedFloat(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def f = x.unboxedFloat; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def f = x.boxedFloat; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; def f = y.unboxedFloat; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; def f = y.boxedFloat; f(12345) + 1",  BoxedType.class, b));
+
+      assertEquals(12345.0D,    evalTyped(ctx, "x.boxedFloatObject(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; y.boxedFloatObject(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def f = x.boxedFloatObject; f(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; def f = y.boxedFloatObject; f(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "x.boxedFloatNumber(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; y.boxedFloatNumber(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def f = x.boxedFloatNumber; f(12345)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "def y = x; def f = y.boxedFloatNumber; f(12345)",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "x.boxedFloatObject(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; y.boxedFloatObject(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def f = x.boxedFloatObject; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; def f = y.boxedFloatObject; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "x.boxedFloatNumber(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; y.boxedFloatNumber(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def f = x.boxedFloatNumber; f(12345) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "def y = x; def f = y.boxedFloatNumber; f(12345) + 1",  BoxedType.class, b));
+
+      assertEquals(12345,    evalTyped(ctx, "x.numberArg(12345)",  BoxedType.class, b));
+      assertEquals(new BigDecimal("12345.0"),    evalTyped(ctx, "x.numberArg(12345.0)",  BoxedType.class, b));
+      assertEquals(12345.0D,    evalTyped(ctx, "x.numberArg(12345.0D)",  BoxedType.class, b));
+      assertEquals(12346,    evalTyped(ctx, "x.numberArg(12345) + 1",  BoxedType.class, b));
+      assertEquals(new BigDecimal("12346.0"),    evalTyped(ctx, "x.numberArg(12345.0) + 1",  BoxedType.class, b));
+      assertEquals(12346.0D,    evalTyped(ctx, "x.numberArg(12345.0D) + 1",  BoxedType.class, b));
+      
+      assertEquals("X",    evalTyped(ctx, "x.unboxedChar('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "x.boxedChar('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "def y = x; y.unboxedChar('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "def y = x; y.boxedChar('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "def f = x.unboxedChar; f('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "def f = x.boxedChar; f('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "def y = x; def f = y.unboxedChar; f('X')",  BoxedType.class, b));
+      assertEquals("X",    evalTyped(ctx, "def y = x; def f = y.boxedChar; f('X')",  BoxedType.class, b));
+      try {
+        evalTyped(ctx, "x.unboxedChar('😁')", BoxedType.class, b);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        assertTrue(e.getMessage().toLowerCase().contains("string cannot be converted to char"), e.getMessage());
+      }
+      try {
+        evalTyped(ctx, "x.boxedChar('😁')", BoxedType.class, b);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        assertTrue(e.getMessage().toLowerCase().contains("string cannot be converted to char"), e.getMessage());
+      }
+      try {
+        evalTyped(ctx, "def v = '😁'; x.boxedChar(v)", BoxedType.class, b);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        assertTrue(e.getMessage().toLowerCase().contains("string cannot be converted to char"), e.getMessage());
+      }
+      try {
+        evalTyped(ctx, "def v = '😁'; def y = x; y.boxedChar(v)", BoxedType.class, b);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        assertTrue(e.getMessage().toLowerCase().contains("cannot be converted"), e.getMessage());
+      }
+      try {
+        evalTyped(ctx, "def v = '😁'; def f = x.boxedChar; f(v)", BoxedType.class, b);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        assertTrue(e.getMessage().toLowerCase().contains("cannot be converted"), e.getMessage());
+      }
+    }
+  }
+  
+  @Test public void charArrays() {
+    for (boolean indy : new boolean[]{true, false}) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests"))
+                                     .checkClasses(true)
+                                     //.debug(1)
+                                     .build();
+      BoxedType b = new BoxedType();
+      checkEqual(new char[]{ 'a','b','c','d','e','f'}, evalTyped(ctx, "x.charArray('abcdef')", BoxedType.class, b));
+      checkEqual(new char[]{ 'a','b','c','d','e','f'}, evalTyped(ctx, "def y = x; y.charArray('abcdef')", BoxedType.class, b));
+      checkEqual(new char[]{ 'a','b','c','d','e','f'}, evalTyped(ctx, "def f = x.charArray; f('abcdef')", BoxedType.class, b));
+      checkEqual(new char[]{ 'a','b','c','d','e','f'}, evalTyped(ctx, "def y = x; def f = y.charArray; f('abcdef')", BoxedType.class, b));
+      checkEqual('X', evalTyped(ctx, "x.retCharArray('X')[0]", BoxedType.class, b));
+      checkEqual('Y', evalTyped(ctx, "def r = x.retCharArray('X'); r[0] = 'Y'; r[0]", BoxedType.class, b));
+    }
+  }
+
+  public static class OverloadType {
+    public String m(Map x)                { return "m(Map)"; }
+    public String m(Object x)             { return "m(Object)"; }
+    public String s(String x)             { return "s(String)"; }
+    public String s(Object x)             { return "s(Object)"; }
+    public String l(List x)               { return "l(List)"; }
+    public String l(Collection x)         { return "l(Collection)"; }
+    public String fx(int x)               { return "fx(int)"; }
+    public String fx(double x)            { return "fx(double)"; }
+    public int intp(int p)                { return p; }
+    public String ov(int x)               { return "ov(int)"; }
+    public String ov(short x)             { return "ov(short)"; }
+    public String va(String... xs)        { return "va" + Arrays.toString(xs); }
+    public String vb(int a, String... xs) { return "vb" + a + Arrays.toString(xs); }
+    public int min(int a, int b)          { return Math.min(a, b); }
+    public long min(long a, long b)       { return Math.min(a, b); }
+    public float min(float a, float b)    { return Math.min(a, b); }
+    public double min(double a, double b) { return Math.min(a, b); }
+    public String v;
+    public OverloadType() {}
+    public OverloadType(int i) { v = "i=" + i; }
+    public OverloadType(Object d) { v = "d=" + d; }
+    public OverloadType(short s, float f, char c) { v = s + "/" + f + "/" + c; }
+    public OverloadType(short s, String str, char c) { v = s + "/" + str + "/" + c; }
+    public OverloadType(short s, Map m, char c) { v = s + "/" + m + "/" + c; }
+    public OverloadType(short s, float f, char c, String... str) { v = s + "/" + f + "/" + c + "/str" + Arrays.toString(str); }
+    public OverloadType(short s, float f, char c, Object... obj) { v = s + "/" + f + "/" + c + "/obj" + Arrays.toString(obj); System.out.println("obj=" + obj + ", len=" + obj.length + ": " + Arrays.toString(obj)); }
+    public String getV() { return v; }
+    public String bc(Character c)          { return "bc(" + (c == null ? null : c.toString()) + ")"; }
+    public String vn(Object... p)          { return "vnObject" + p.length; }
+    public String vn(String... p)          { return "vnString" + p.length; }
+    public boolean bool(boolean b)         { return b; }
+    public String vo(Object... xs)        { return xs == null ? "nullArr" : "vo" + xs.length + Arrays.toString(xs); }
+    public String vs(String... xs)        { return xs == null ? "nullArr" : "vs" + Arrays.toString(xs); }
+    public String vl(long... xs)          { return "vl" + Arrays.toString(xs); }
+    public String vd(long a, double... xs){ return "vd" + a + Arrays.toString(xs); }
+    public String vi(int... xs)           { return "vi" + Arrays.toString(xs); }
+    public String vby(byte... xs)         { return "vby" + Arrays.toString(xs); }
+    public String vc(char... xs)          { return "vc" + Arrays.toString(xs); }
+    public String vf(float... xs)         { return "vf" + Arrays.toString(xs); }
+    public String vh(short... xs)         { return "vh" + Arrays.toString(xs); }
+    public String h(Float x)              { return "h(Float)"; }
+    public String h(Object x)             { return "h(Object)"; }
+    public String k(Long x)               { return "k(Long)"; }
+    public String k(Object x)             { return "k(Object)"; }
+    
+    public static String sv(String f, Object... xs) { return "sv" + f + Arrays.toString(xs); }
+    public static String[] strArr()       { return new String[]{ "p", "q" }; }
+    public static Object[] objArr()       { return new Object[]{ 1, 2 }; }
+  }
+
+  @Test public void hostOverloadResolution() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests") || n.startsWith("java.lang."))
+                                     .checkClasses(true)
+                                     .build();
+      OverloadType o = new OverloadType();
+      
+      assertEquals("m(Map)",     evalTyped(ctx, "x.m([a:1])", OverloadType.class, o));
+      assertEquals("m(Object)",  evalTyped(ctx, "x.m('s')", OverloadType.class, o));
+      assertEquals("m(Object)",  evalTyped(ctx, "x.m(1)", OverloadType.class, o));
+      assertEquals("s(String)",  evalTyped(ctx, "x.s('a')", OverloadType.class, o));
+      assertEquals("s(String)",  evalTyped(ctx, "def a = 'a'; x.s(a)", OverloadType.class, o));
+      assertEquals("s(Object)",  evalTyped(ctx, "x.s(1)", OverloadType.class, o));
+      assertEquals("s(Object)",  evalTyped(ctx, "x.s([1])", OverloadType.class, o));
+      assertEquals("l(List)",    evalTyped(ctx, "x.l([1])", OverloadType.class, o));
+      assertEquals("x",          evalTyped(ctx, "java.lang.String.valueOf('x')", OverloadType.class, o));
+      assertEquals("1",          evalTyped(ctx, "java.lang.String.valueOf(1)", OverloadType.class, o));
+
+      assertEquals(1.5,          evalTyped(ctx, "def d = 1.5D; x.min(d, 2)", OverloadType.class, o));
+      assertEquals(1.5,          evalTyped(ctx, "def d = 1.5D; java.lang.Math.min(d, 2)", OverloadType.class, o));
+      assertEquals(7000000000L,  evalTyped(ctx, "def d = -7L*1000000000; java.lang.Math.abs(d)", OverloadType.class, o));
+      assertEquals("fx(double)", evalTyped(ctx, "def d = 1.5D; x.fx(d)", OverloadType.class, o));
+      assertEquals("fx(int)",    evalTyped(ctx, "def d = 1; x.fx(d)", OverloadType.class, o));
+      assertEquals("fx(double)", evalTyped(ctx, "def y = x; y.fx(1.5D)", OverloadType.class, o));
+
+      assertEquals(1,            evalTyped(ctx, "x.min(1,2)", OverloadType.class, o));
+      assertEquals(1L,           evalTyped(ctx, "x.min(1,2L)", OverloadType.class, o));
+      assertEquals(1,            evalTyped(ctx, "java.lang.Math.min(1,2)", OverloadType.class, o));
+      assertEquals(2L,           evalTyped(ctx, "java.lang.Math.max(1,2L)", OverloadType.class, o));
+      assertEquals(true,         evalTyped(ctx, "java.lang.Character.isDigit('5')", OverloadType.class, o));
+      assertEquals("A",          evalTyped(ctx, "java.lang.Character.toUpperCase('a')", OverloadType.class, o));
+      assertEquals("ov(int)",    evalTyped(ctx, "x.ov((byte)1)", OverloadType.class, o));
+      assertEquals("ov(int)",    evalTyped(ctx, "x.ov(1)", OverloadType.class, o));
+
+      assertEquals("va[a, b]",  evalTyped(ctx, "x.va('a','b')", OverloadType.class, o));
+      assertEquals("va[]",      evalTyped(ctx, "x.va()", OverloadType.class, o));
+      assertEquals("vb1[]",     evalTyped(ctx, "x.vb(1)", OverloadType.class, o));
+      assertEquals("vb1[a, b]", evalTyped(ctx, "x.vb(1,'a','b')", OverloadType.class, o));
+      assertEquals("va[a, b]",  evalTyped(ctx, "def y = x; y.va('a','b')", OverloadType.class, o));
+      assertEquals("va[]",      evalTyped(ctx, "def y = x; y.va()", OverloadType.class, o));
+      assertEquals("vb1[]",     evalTyped(ctx, "def y = x; y.vb(1)", OverloadType.class, o));
+      assertEquals("vb1[a, b]", evalTyped(ctx, "def y = x; y.vb(1,'a','b')", OverloadType.class, o));
+
+      assertEquals("1/2.0/c",               evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2, 'c').getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c",               evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c').getV()", OverloadType.class, o));
+      assertEquals("1/null/c",              evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, (String)null, 'c').getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/str[a, b]",     evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', 'a', 'b').getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/str[null]",     evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', null).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/str[null]",     evalTyped(ctx, "def z; new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', z).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/str[a, null]",  evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', 'a', null).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/str[null, null]",  evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', null, null).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/obj[null, null]",  evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', null, (Object)null).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/obj[a, null]",  evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', 'a', (Object)null).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/obj[a, null]",  evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', ['a', (Object)null] as Object[]).getV()", OverloadType.class, o));
+      assertEquals("1/2.5/c/obj[a, null]",  evalTyped(ctx, "def z = ['a', (Object)null] as Object[]; new io.jactl.HostClassTests.OverloadType(1, 2.5D, 'c', z).getV()", OverloadType.class, o));
+      
+      assertEquals("i=1",         evalTyped(ctx, "new io.jactl.HostClassTests.OverloadType(1).getV()", OverloadType.class, o));
+      assertEquals("i=1",         evalTyped(ctx, "def d = 1; new io.jactl.HostClassTests.OverloadType(d).getV()", OverloadType.class, o));
+      assertEquals("d=null",      evalTyped(ctx, "def d = 1; new io.jactl.HostClassTests.OverloadType(null).getV()", OverloadType.class, o));
+
+      assertError("could not find", () -> evalTyped(ctx, "x.fx(1, 2)", OverloadType.class, o));
+      
+      assertEquals("a b", evalTyped(ctx, "java.lang.String.format('%s %s', 'a', 'b')", OverloadType.class, o));
+      
+      assertError("could not find", () -> evalTyped(ctx, "x.intp(null)", OverloadType.class, o));
+
+      assertEquals("bc(null)",  evalTyped(ctx, "x.bc(null)", OverloadType.class, o));
+      assertEquals("vnString1", evalTyped(ctx, "x.vn(null)", OverloadType.class, o));
+      assertEquals("vnObject1", evalTyped(ctx, "x.vn((Object)null)", OverloadType.class, o));
+      assertEquals("vnString2", evalTyped(ctx, "x.vn('a','b')", OverloadType.class, o));
+      assertEquals("vnObject2", evalTyped(ctx, "x.vn('a',(Object)null)", OverloadType.class, o));
+      assertEquals("m(Map)",    evalTyped(ctx, "x.m((Map)null)", OverloadType.class, o));
+      assertEquals("s(Object)", evalTyped(ctx, "def z = '123'; x.s((Object)z)", OverloadType.class, o));
+      assertEquals("s(Object)", evalTyped(ctx, "String z = '123'; x.s((Object)z)", OverloadType.class, o));
+      assertEquals("s(String)", evalTyped(ctx, "String z = '123'; x.s(z)", OverloadType.class, o));
+      assertEquals("m(Object)", evalTyped(ctx, "def z = [a:1]; x.m((Object)z)", OverloadType.class, o));
+      assertEquals("m(Object)", evalTyped(ctx, "x.m((Object)null)", OverloadType.class, o));
+      assertEquals("m(Object)", evalTyped(ctx, "x.m((Object)'abc')", OverloadType.class, o));
+      assertEquals("m(Map)",    evalTyped(ctx, "x.m(null)", OverloadType.class, o));
+      assertEquals("s(String)", evalTyped(ctx, "x.s(null)", OverloadType.class, o));
+      assertEquals(true,        evalTyped(ctx, "x.bool(true)", OverloadType.class, o));
+      assertEquals(true,        evalTyped(ctx, "x.bool(1)", OverloadType.class, o));
+      assertEquals(true,        evalTyped(ctx, "x.bool([1])", OverloadType.class, o));
+      assertEquals(false,       evalTyped(ctx, "x.bool(false)", OverloadType.class, o));
+      assertEquals(false,       evalTyped(ctx, "x.bool(0)", OverloadType.class, o));
+      assertEquals(false,       evalTyped(ctx, "x.bool([])", OverloadType.class, o));
+      assertEquals(false,       evalTyped(ctx, "x.bool('')", OverloadType.class, o));
+      assertEquals(false,       evalTyped(ctx, "x.bool(null)", OverloadType.class, o));
+    }
+  }
+
+  @Test public void hostOverloadResolutionVarArgs() {
+    for (boolean indy : new boolean[]{true, false}) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests") || n.startsWith("java.lang."))
+                                     .checkClasses(true)
+                                     .build();
+      OverloadType o = new OverloadType();
+      
+      assertEquals("vc[a, b]", evalTyped(ctx, "x.vc('a', 'b')", OverloadType.class, o));
+
+      assertEquals("vo1[null]", evalTyped(ctx, "x.vo(null)", OverloadType.class, o));
+      assertEquals("vo2[null, null]", evalTyped(ctx, "x.vo(null, null)", OverloadType.class, o));
+      assertEquals("vo1[null]", evalTyped(ctx, "def d = null; x.vo(d)", OverloadType.class, o));
+      assertEquals("vo0[]", evalTyped(ctx, "x.vo()", OverloadType.class, o));
+      assertEquals("vo3[1, a, [1]]", evalTyped(ctx, "x.vo(1, 'a', [1])", OverloadType.class, o));
+      assertEquals("vs[null]", evalTyped(ctx, "x.vs(null)", OverloadType.class, o));
+      assertEquals("vs[a, b]", evalTyped(ctx, "x.vs('a', 'b')", OverloadType.class, o));
+
+      assertEquals("vl[1, 2]", evalTyped(ctx, "x.vl(1L, 2L)", OverloadType.class, o));
+      assertEquals("vl[1, 2]", evalTyped(ctx, "x.vl(1, 2)", OverloadType.class, o));
+      assertEquals("vi[1, 2]", evalTyped(ctx, "x.vi(1, 2L)", OverloadType.class, o));
+      assertEquals("vby[1, 2]", evalTyped(ctx, "x.vby(1, 2)", OverloadType.class, o));
+      assertEquals("vd1[2.5, 3.0]", evalTyped(ctx, "x.vd(1L, 2.5D, 3)", OverloadType.class, o));
+      assertEquals("vc[a, b]", evalTyped(ctx, "x.vc('a', 'b')", OverloadType.class, o));
+      assertEquals("vf[1.5, 2.0]", evalTyped(ctx, "x.vf(1.5D, 2)", OverloadType.class, o));
+      assertEquals("vh[1, 2]", evalTyped(ctx, "x.vh(1, 2)", OverloadType.class, o));
+
+      assertEquals("vl[1, 2]", evalTyped(ctx, "def d = 2L; x.vl(1L, d)", OverloadType.class, o));
+      assertEquals("vs[a, z]", evalTyped(ctx, "def d = 'z'; x.vs('a', d)", OverloadType.class, o));
+      assertEquals("vl[1, 2]", evalTyped(ctx, "def y = x; y.vl(1L, 2L)", OverloadType.class, o));
+      assertEquals("vc[a]", evalTyped(ctx, "def y = x; y.vc('a')", OverloadType.class, o));
+      assertEquals("vf[1.5]", evalTyped(ctx, "def y = x; y.vf(1.5D)", OverloadType.class, o));
+      assertEquals("vl[1, 2]", evalTyped(ctx, "def f = x.vl; f(1L, 2L)", OverloadType.class, o));
+
+      assertEquals("svf[1, 2]", evalTyped(ctx, "io.jactl.HostClassTests.OverloadType.sv('f', 1, 2)", OverloadType.class, o));
+      assertEquals("svf[1]", evalTyped(ctx, "def d = 1; io.jactl.HostClassTests.OverloadType.sv('f', d)", OverloadType.class, o));
+
+      assertEquals("vs[a, b]", evalTyped(ctx, "x.vs(sleep(0, 'a'), 'b')", OverloadType.class, o));
+      assertEquals("vl[1, 2]", evalTyped(ctx, "x.vl(sleep(0, 1L), 2L)", OverloadType.class, o));
+      assertEquals("vd1[2.5]", evalTyped(ctx, "x.vd(sleep(0, 1L), sleep(0, 2.5D))", OverloadType.class, o));
+
+      assertEquals("vs[p, q]", evalTyped(ctx, "x.vs(['p','q'] as String[])", OverloadType.class, o));
+      assertEquals("vs[p, q]", evalTyped(ctx, "def z = ['p','q'] as String[]; x.vs(z)", OverloadType.class, o));
+      assertEquals("vs[p, q]", evalTyped(ctx, "x.vs(io.jactl.HostClassTests.OverloadType.strArr())", OverloadType.class, o));
+      assertEquals("vs[p, q]", evalTyped(ctx, "def d = io.jactl.HostClassTests.OverloadType.strArr(); x.vs(d)", OverloadType.class, o));
+      assertEquals("vo2[1, 2]", evalTyped(ctx, "x.vo(io.jactl.HostClassTests.OverloadType.objArr())", OverloadType.class, o));
+      assertEquals("vo2[1, 2]", evalTyped(ctx, "def d = io.jactl.HostClassTests.OverloadType.objArr(); x.vo(d)", OverloadType.class, o));
+
+      assertEquals("vo1[null]",                 evalTyped(ctx, "def f = x.vo; f(null)", OverloadType.class, o));
+      assertEquals("vo1[null]:vo2[1, 2]",    evalTyped(ctx, "def f = x.vo; [null, io.jactl.HostClassTests.OverloadType.objArr()].map{ f(it) }.join(':')", OverloadType.class, o));
+
+      assertEquals("h(Object)", evalTyped(ctx, "x.h(5)", OverloadType.class, o));
+      assertEquals("h(Object)", evalTyped(ctx, "def d = 5; x.h(d)", OverloadType.class, o));
+      assertEquals("h(Object)", evalTyped(ctx, "x.h(1.5D)", OverloadType.class, o));
+      assertEquals("k(Long)",   evalTyped(ctx, "x.k(5)", OverloadType.class, o));
     }
   }
 }

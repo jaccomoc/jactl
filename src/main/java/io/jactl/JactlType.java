@@ -72,6 +72,12 @@ public class JactlType extends JactlUserDataHolder {
     STRING_BUILDER,
     NAMED_ARGS_MAP,
     VOID,
+    
+    // For host class method calls only
+    CHAR,
+    SHORT,
+    FLOAT,
+    
     OPTIONAL,       // Used for "for" variables which may have already been declared
     BUILTIN,        // Used during checkpoint/restore
     UNKNOWN         // Used as placeholder for "var" until we know type of initialiser for a variable
@@ -108,6 +114,13 @@ public class JactlType extends JactlUserDataHolder {
   public static JactlType UNKNOWN        = createRefType(TypeEnum.UNKNOWN);
   public static JactlType OPTIONAL       = createRefType(TypeEnum.OPTIONAL);
   public static JactlType STRING_BUILDER = createRefType(TypeEnum.STRING_BUILDER);
+  
+  public static JactlType CHAR           = createPrimitive(TypeEnum.CHAR);
+  public static JactlType BOXED_CHAR     = createBoxedType(TypeEnum.CHAR);
+  public static JactlType SHORT          = createPrimitive(TypeEnum.SHORT);
+  public static JactlType BOXED_SHORT    = createBoxedType(TypeEnum.SHORT);
+  public static JactlType FLOAT          = createPrimitive(TypeEnum.FLOAT);
+  public static JactlType BOXED_FLOAT    = createBoxedType(TypeEnum.FLOAT);
 
   static final HashMap<Class<?>, JactlType> typeCache = new HashMap() {{
     put(boolean.class, BOOLEAN);
@@ -132,6 +145,14 @@ public class JactlType extends JactlUserDataHolder {
     put(Class.class, CLASS);
     put(void.class, VOID);
     put(Void.class, VOID);
+    
+    // Support additional primitives for host class methods
+    put(char.class, CHAR);
+    put(Character.class, BOXED_CHAR);
+    put(short.class, SHORT);
+    put(Short.class, BOXED_SHORT);
+    put(float.class, FLOAT);
+    put(Float.class, BOXED_FLOAT);
   }};
 
   public static JactlType builtinTypeFromClass(Class<?> clss) {
@@ -420,7 +441,7 @@ public class JactlType extends JactlUserDataHolder {
 
   public boolean isNumeric() {
     switch (this.type) {
-      case BYTE: case INT: case LONG: case DOUBLE: case DECIMAL: case NUMBER:
+      case BYTE: case INT: case SHORT: case LONG: case FLOAT: case DOUBLE: case DECIMAL: case NUMBER:
         return true;
       default:
         return false;
@@ -439,8 +460,11 @@ public class JactlType extends JactlUserDataHolder {
     switch (getType()) {
       case BOOLEAN:   return BOXED_BOOLEAN;
       case BYTE:      return BOXED_BYTE;
+      case CHAR:      return BOXED_CHAR;
+      case SHORT:     return BOXED_SHORT;
       case INT:       return BOXED_INT;
       case LONG:      return BOXED_LONG;
+      case FLOAT:     return BOXED_FLOAT;
       case DOUBLE:    return BOXED_DOUBLE;
       default: return this;
     }
@@ -450,8 +474,11 @@ public class JactlType extends JactlUserDataHolder {
     switch (getType()) {
       case BOOLEAN:   return BOOLEAN;
       case BYTE:      return BYTE;
+      case CHAR:      return CHAR;
+      case SHORT:     return SHORT;
       case INT:       return INT;
       case LONG:      return LONG;
+      case FLOAT:     return FLOAT;
       case DOUBLE:    return DOUBLE;
       default: return this;
     }
@@ -904,6 +931,9 @@ public class JactlType extends JactlUserDataHolder {
       if (otherType.getClassDescriptor() == null) { throw new IllegalStateException("Internal error: classDescriptor should be set"); }
       return this.getClassDescriptor().isAssignableFrom(otherType.getClassDescriptor());
     }
+    if (this.is(NUMBER) && otherType.isNumeric()) {
+      return true;
+    }
     return false;
   }
 
@@ -911,8 +941,11 @@ public class JactlType extends JactlUserDataHolder {
     switch (this.type) {
       case BOOLEAN:        return isBoxed() ? Utils.BOOLEAN_BOXED_TYPE_DESCRIPTOR : Utils.BOOLEAN_TYPE_DESCRIPTOR;
       case BYTE:           return isBoxed() ? Utils.BYTE_BOXED_TYPE_DESCRIPTOR : Utils.BYTE_TYPE_DESCRIPTOR;
+      case CHAR:           return isBoxed() ? Utils.CHAR_BOXED_TYPE_DESCRIPTOR : Utils.CHAR_TYPE_DESCRIPTOR;
+      case SHORT:          return isBoxed() ? Utils.SHORT_BOXED_TYPE_DESCRIPTOR : Utils.SHORT_TYPE_DESCRIPTOR;
       case INT:            return isBoxed() ? Utils.INT_BOXED_TYPE_DESCRIPTOR : Utils.INT_TYPE_DESCRIPTOR;
       case LONG:           return isBoxed() ? Utils.LONG_BOXED_TYPE_DESCRIPTOR : Utils.LONG_TYPE_DESCRIPTOR;
+      case FLOAT:          return isBoxed() ? Utils.FLOAT_BOXED_TYPE_DESCRIPTOR : Utils.FLOAT_TYPE_DESCRIPTOR;
       case DOUBLE:         return isBoxed() ? Utils.DOUBLE_BOXED_TYPE_DESCRIPTOR : Utils.DOUBLE_TYPE_DESCRIPTOR;
       case DECIMAL:        return Utils.DECIMAL_TYPE_DESCRIPTOR;
       case STRING:         return Utils.STRING_TYPE_DESCRIPTOR;
@@ -959,10 +992,13 @@ public class JactlType extends JactlUserDataHolder {
   public String getInternalName() {
     switch (this.type) {
       case BOOLEAN:        return isBoxed() ? Utils.BOOLEAN_BOXED_INTERNAL : Utils.BOOLEAN_INTERNAL;
-      case BYTE:           return isBoxed() ? Utils.BYTE_BOXED_INTERNAL : Utils.BYTE_INTERNAL;
-      case INT:            return isBoxed() ? Utils.INT_BOXED_INTERNAL : Utils.INT_INTERNAL;
-      case LONG:           return isBoxed() ? Utils.LONG_BOXED_INTERNAL : Utils.LONG_INTERNAL;
-      case DOUBLE:         return isBoxed() ? Utils.DOUBLE_BOXED_INTERNAL : Utils.DOUBLE_INTERNAL;
+      case BYTE:           return isBoxed() ? Utils.BYTE_BOXED_INTERNAL    : Utils.BYTE_INTERNAL;
+      case CHAR:           return isBoxed() ? Utils.CHAR_BOXED_INTERNAL    : Utils.CHAR_INTERNAL;
+      case SHORT:          return isBoxed() ? Utils.SHORT_BOXED_INTERNAL   : Utils.SHORT_INTERNAL;
+      case INT:            return isBoxed() ? Utils.INT_BOXED_INTERNAL     : Utils.INT_INTERNAL;
+      case LONG:           return isBoxed() ? Utils.LONG_BOXED_INTERNAL    : Utils.LONG_INTERNAL;
+      case FLOAT:          return isBoxed() ? Utils.FLOAT_BOXED_INTERNAL   : Utils.FLOAT_INTERNAL;
+      case DOUBLE:         return isBoxed() ? Utils.DOUBLE_BOXED_INTERNAL  : Utils.DOUBLE_INTERNAL;
       case DECIMAL:        return Utils.DECIMAL_INTERNAL;
       case STRING:         return Utils.STRING_INTERNAL;
       case MAP:            return Utils.MAP_INTERNAL;
@@ -1036,11 +1072,14 @@ public class JactlType extends JactlUserDataHolder {
 
   public String typeName() {
     switch (type) {
-      case BOOLEAN:        return isBoxed() ? "Boolean" : "boolean";
-      case BYTE:           return isBoxed() ? "Byte"    : "byte";
-      case INT:            return isBoxed() ? "Integer" : "int";
-      case LONG:           return isBoxed() ? "Long"    : "long";
-      case DOUBLE:         return isBoxed() ? "Double"  : "double";
+      case BOOLEAN:        return isBoxed() ? "Boolean"   : "boolean";
+      case BYTE:           return isBoxed() ? "Byte"      : "byte";
+      case SHORT:          return isBoxed() ? "Short"     : "short";
+      case CHAR:           return isBoxed() ? "Character" : "char";
+      case INT:            return isBoxed() ? "Integer"   : "int";
+      case LONG:           return isBoxed() ? "Long"      : "long";
+      case FLOAT:          return isBoxed() ? "Float"     : "float";
+      case DOUBLE:         return isBoxed() ? "Double"    : "double";
       case DECIMAL:        return "Decimal";
       case STRING:         return "String";
       case MAP:            return "Map";
@@ -1143,4 +1182,18 @@ public class JactlType extends JactlUserDataHolder {
     return true;
   }
 
+  public boolean isCompatibleWithHostType(JactlType other) {
+    if (this.equals(other)) {
+      return true;
+    }
+    if (this.boxed().equals(other.boxed())) {
+      return true;
+    }
+    switch (other.getType()) {
+      case CHAR:  return this.is(STRING);
+      case SHORT: return this.isNumeric();
+      case FLOAT: return this.isNumeric();
+    }
+    return false;
+  }
 }

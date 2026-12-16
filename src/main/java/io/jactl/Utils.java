@@ -126,10 +126,16 @@ public class Utils {
   public static final String BOOLEAN_BOXED_TYPE_DESCRIPTOR  = Type.getDescriptor(Boolean.class);
   public static final String BYTE_TYPE_DESCRIPTOR           = Type.getDescriptor(byte.class);
   public static final String BYTE_BOXED_TYPE_DESCRIPTOR     = Type.getDescriptor(Byte.class);
+  public static final String CHAR_TYPE_DESCRIPTOR           = Type.getDescriptor(char.class);
+  public static final String CHAR_BOXED_TYPE_DESCRIPTOR     = Type.getDescriptor(Character.class);
+  public static final String SHORT_TYPE_DESCRIPTOR          = Type.getDescriptor(short.class);
+  public static final String SHORT_BOXED_TYPE_DESCRIPTOR    = Type.getDescriptor(Short.class);
   public static final String INT_TYPE_DESCRIPTOR            = Type.getDescriptor(int.class);
   public static final String INT_BOXED_TYPE_DESCRIPTOR      = Type.getDescriptor(Integer.class);
   public static final String LONG_TYPE_DESCRIPTOR           = Type.getDescriptor(long.class);
   public static final String LONG_BOXED_TYPE_DESCRIPTOR     = Type.getDescriptor(Long.class);
+  public static final String FLOAT_TYPE_DESCRIPTOR          = Type.getDescriptor(float.class);
+  public static final String FLOAT_BOXED_TYPE_DESCRIPTOR    = Type.getDescriptor(Float.class);
   public static final String DOUBLE_TYPE_DESCRIPTOR         = Type.getDescriptor(double.class);
   public static final String DOUBLE_BOXED_TYPE_DESCRIPTOR   = Type.getDescriptor(Double.class);
   public static final String DECIMAL_TYPE_DESCRIPTOR        = Type.getDescriptor(BigDecimal.class);
@@ -181,8 +187,14 @@ public class Utils {
   public static final String BOOLEAN_BOXED_INTERNAL         = Type.getInternalName(Boolean.class);
   public static final String BYTE_INTERNAL                  = Type.getInternalName(byte.class);
   public static final String BYTE_BOXED_INTERNAL            = Type.getInternalName(Byte.class);
+  public static final String CHAR_INTERNAL                  = Type.getInternalName(char.class);
+  public static final String CHAR_BOXED_INTERNAL            = Type.getInternalName(Character.class);
+  public static final String SHORT_INTERNAL                 = Type.getInternalName(short.class);
+  public static final String SHORT_BOXED_INTERNAL           = Type.getInternalName(Short.class);
   public static final String INT_INTERNAL                   = Type.getInternalName(int.class);
   public static final String INT_BOXED_INTERNAL             = Type.getInternalName(Integer.class);
+  public static final String FLOAT_INTERNAL                 = Type.getInternalName(float.class);
+  public static final String FLOAT_BOXED_INTERNAL           = Type.getInternalName(Float.class);
   public static final String LONG_INTERNAL                  = Type.getInternalName(long.class);
   public static final String LONG_ARR_INTERNAL              = Type.getInternalName(long[].class);
   public static final String LONG_BOXED_INTERNAL            = Type.getInternalName(Long.class);
@@ -578,8 +590,11 @@ public class Utils {
     switch (type.getArrayElemType().getType()) {
       case BOOLEAN:  mv.visitIntInsn(NEWARRAY, T_BOOLEAN);                         break;
       case BYTE:     mv.visitIntInsn(NEWARRAY, T_BYTE);                            break;
+      case CHAR:     mv.visitIntInsn(NEWARRAY, T_CHAR);                            break;
+      case SHORT:    mv.visitIntInsn(NEWARRAY, T_SHORT);                           break;
       case INT:      mv.visitIntInsn(NEWARRAY, T_INT);                             break;
       case LONG:     mv.visitIntInsn(NEWARRAY, T_LONG);                            break;
+      case FLOAT:    mv.visitIntInsn(NEWARRAY, T_FLOAT);                           break;
       case DOUBLE:   mv.visitIntInsn(NEWARRAY, T_DOUBLE);                          break;
       case ARRAY:    mv.visitMultiANewArrayInsn(type.descriptor(), numDimensions); break;
       default:
@@ -592,8 +607,11 @@ public class Utils {
     switch (type.getType()) {
       case BOOLEAN:  mv.visitInsn(BASTORE); break;
       case BYTE:     mv.visitInsn(BASTORE); break;
+      case CHAR:     mv.visitInsn(CASTORE); break;
+      case SHORT:    mv.visitInsn(SASTORE); break;
       case INT:      mv.visitInsn(IASTORE); break;
       case LONG:     mv.visitInsn(LASTORE); break;
+      case FLOAT:    mv.visitInsn(FASTORE); break;
       case DOUBLE:   mv.visitInsn(DASTORE); break;
       default:       mv.visitInsn(AASTORE); break;
     }
@@ -603,8 +621,11 @@ public class Utils {
     switch (type.getType()) {
       case BOOLEAN:  mv.visitInsn(BALOAD); break;
       case BYTE:     mv.visitInsn(BALOAD); loadConst(mv, 255, jactlContext); mv.visitInsn(IAND); break;
+      case CHAR:     mv.visitInsn(CALOAD); break;
+      case SHORT:    mv.visitInsn(SALOAD); break;
       case INT:      mv.visitInsn(IALOAD); break;
       case LONG:     mv.visitInsn(LALOAD); break;
+      case FLOAT:    mv.visitInsn(FALOAD); break;
       case DOUBLE:   mv.visitInsn(DALOAD); break;
       default:       mv.visitInsn(AALOAD); break;
     }
@@ -622,11 +643,20 @@ public class Utils {
       case BYTE:
         mv.visitMethodInsn(INVOKESTATIC, "io/jactl/runtime/RuntimeUtils", "byteValueOf", "(I)Ljava/lang/Byte;", false);
         break;
+      case CHAR:
+        mv.visitMethodInsn(INVOKESTATIC, "java/lang/Character", "valueOf", "(C)Ljava/lang/Character;", false);
+        break;
+      case SHORT:
+        mv.visitMethodInsn(INVOKESTATIC, "java/lang/Short", "valueOf", "(S)Ljava/lang/Short;", false);
+        break;
       case INT:
         mv.visitMethodInsn(INVOKESTATIC, "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false);
         break;
       case LONG:
         mv.visitMethodInsn(INVOKESTATIC, "java/lang/Long", "valueOf", "(J)Ljava/lang/Long;", false);
+        break;
+      case FLOAT:
+        mv.visitMethodInsn(INVOKESTATIC, "java/lang/Float", "valueOf", "(F)Ljava/lang/Float;", false);
         break;
       case DOUBLE:
         mv.visitMethodInsn(INVOKESTATIC, "java/lang/Double", "valueOf", "(D)Ljava/lang/Double;", false);
@@ -1520,5 +1550,15 @@ public class Utils {
       return s.codePointAt(0);
     }
     return -1;
+  }
+
+  public static JactlType hostToJactlType(JactlType type) {
+    switch (type.getType()) {
+      case CHAR:   return STRING;
+      case SHORT:  return type.isBoxed() ? BOXED_INT : INT;
+      case FLOAT:  return type.isBoxed() ? BOXED_DOUBLE : DOUBLE;
+      case NUMBER: return ANY;
+      default: return type;
+    }
   }
 }
