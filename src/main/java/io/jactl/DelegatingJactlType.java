@@ -93,6 +93,10 @@ public class DelegatingJactlType extends JactlType {
   @Override public JactlType getArrayElemType()                        { return getDelegate().getArrayElemType();          }
   @Override public boolean isAssignableFrom(JactlType otherType)       { return getDelegate().isAssignableFrom(otherType); }
   @Override public boolean equals(Object obj)                          { return getDelegate().equals(obj);             }
+  @Override public boolean isHostClass()                               { return getDelegate().isHostClass();           }
+  @Override public boolean isJactlClass()                              { return getDelegate().isJactlClass();          }
+  @Override public boolean couldBeJactlType()                          { return getDelegate().couldBeJactlType();      }
+  @Override public Class<?> getJavaClass()                             { return getDelegate().getJavaClass();          }
 
   @Override public boolean is(JactlType... types)                      { return getDelegate().is(types);               }
   @Override public boolean is(JactlType type)                          { return getDelegate().is(type);                }

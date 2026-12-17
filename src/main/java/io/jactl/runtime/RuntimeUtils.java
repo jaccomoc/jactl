@@ -3730,6 +3730,14 @@ public class RuntimeUtils {
     RuntimeState.getState().getContext().checkHostClass(obj.getClass(), source, offset);
   }
 
+  public static final MethodRef CHECK_HOST_CLASS2 = Utils.getMethod(RuntimeUtils.class, "checkHostClass2", Object.class, Class.class, String.class, int.class);
+  public static void checkHostClass2(Object obj, Class<?> allowedClass, String source, int offset) {
+    if (obj == null) { return; }
+    Class<?> clss = obj.getClass();
+    if (clss == allowedClass) { return; }
+    RuntimeState.getState().getContext().checkHostClass(clss, source, offset);
+  }
+
   public static final MethodRef STRING_TO_CHAR = Utils.getMethod(RuntimeUtils.class, "stringToChar", String.class, String.class, int.class);
   public static char stringToChar(String str, String source, int offset) {
     int codePoint = Utils.codePoint(str);

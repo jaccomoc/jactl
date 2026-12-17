@@ -30,7 +30,6 @@ import java.lang.reflect.*;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -2639,14 +2638,22 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       }
       Method m = expr.hostClassMethod;
       boolean isStatic = Modifier.isStatic(m.getModifiers());
+      boolean staticClassAllowed = classCompiler.context.allowHostClassLookup.test(hostClass.getName());
+      boolean skipCheck = Modifier.isFinal(hostClass.getModifiers()) && staticClassAllowed;
       if (isStatic && !parentType.is(CLASS)) {
         popVal();
       }
       if (!isStatic && expr.parent.couldBeNull) {
         if (!expr.accessOperator.is(QUESTION_DOT)) {
-          throwIfNull("Cannot invoke method on null object", expr.location);
+          throwIfNull("Cannot invoke method on null object", expr.methodNameLocation);
+          if (!skipCheck) {
+            dupVal();
+            loadConst(staticClassAllowed ? hostClass : null);
+            loadLocation(expr.methodNameLocation);
+            invokeMethod(RuntimeUtils.CHECK_HOST_CLASS2);
+          }
           compileAndConvert(expr.args, m.getParameterTypes(), m.isVarArgs());
-          invokeAndCatchRuntimeException(hostClass, m, getTypeFromClass(m.getReturnType()), expr.location);
+          invokeAndCatchHostClassMethod(hostClass, m, getTypeFromClass(m.getReturnType()), expr.methodNameLocation);
         }
         else {
           int parentSlot = stack.allocateSlot(parentType);
@@ -2660,14 +2667,26 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                    loadConst(null);
                  },
                  () -> {
-                   invokeAndCatchRuntimeException(hostClass, m, getTypeFromClass(m.getReturnType()), expr.location);
+                   if (!skipCheck) {
+                     loadLocal(parentSlot);
+                     loadConst(staticClassAllowed ? hostClass : null);
+                     loadLocation(expr.methodNameLocation);
+                     invokeMethod(RuntimeUtils.CHECK_HOST_CLASS2);
+                   }
+                   invokeAndCatchHostClassMethod(hostClass, m, getTypeFromClass(m.getReturnType()), expr.methodNameLocation);
                  });
           stack.freeSlot(parentSlot);
         }
       }
       else {
+        if (!isStatic && !skipCheck) {
+          dupVal();
+          loadConst(staticClassAllowed ? hostClass : null);
+          loadLocation(expr.methodNameLocation);
+          invokeMethod(RuntimeUtils.CHECK_HOST_CLASS2);
+        }
         compileAndConvert(expr.args, m.getParameterTypes(), m.isVarArgs());
-        invokeAndCatchRuntimeException(hostClass, m, getTypeFromClass(m.getReturnType()), expr.location);
+        invokeAndCatchHostClassMethod(hostClass, m, getTypeFromClass(m.getReturnType()), expr.methodNameLocation);
       }
       return null;
     }
@@ -2765,7 +2784,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     return null;
   }
 
-  private void invokeAndCatchRuntimeException(Class<?> hostClass, Executable m, JactlType returnType, Token location) {
+  private void invokeAndCatchHostClassMethod(Class<?> hostClass, Executable m, JactlType returnType, SourceLocation location) {
     tryCatch(RuntimeException.class, false,
              () -> {
                invokeMethod(hostClass, m, returnType);
@@ -3336,8 +3355,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     Label skipInit = new Label();
     int temp = stack.saveInTemp();
 
-    FunctionDescriptor method = varType.isHostClass() || varType.getJactlClassDescriptor() == null 
-                                ? null : varType.getJactlClassDescriptor().getMethod(Utils.JACTL_INIT);
+    FunctionDescriptor method = varType.isJactlClass() ? varType.getJactlClassDescriptor().getMethod(Utils.JACTL_INIT) : null;
     
     if (method == null && !valueType.is(ANY)) {
       error("Cannot convert from type " + valueType + " to " + varType, compileTimeLocation);
@@ -3746,7 +3764,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   }
   
   private void validateArg(Expr argExpr, JactlType paramType, Token location) {
-    if (argExpr.type.is(MAP) && paramType.is(INSTANCE) && !paramType.isHostClass()) {
+    if (argExpr.type.is(MAP) && paramType.isJactlClass()) {
       FunctionDescriptor initMethod = paramType.getJactlClassDescriptor().getInitMethod();
       if (argExpr.isConstMap()) {
         validateNamedArgs(Utils.listOf(argExpr), initMethod, argExpr.location, true, paramType);
@@ -3901,14 +3919,14 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
             for (int i = argSlots.size() - 1; i >= 0; i--) {
               loadLocal(argSlots.get(i));
             }
-            invokeAndCatchRuntimeException(javaClass, constructor, VOID, location);
+            invokeAndCatchHostClassMethod(javaClass, constructor, VOID, location);
           }
           else {
             _newInstance(type.getInternalName(), type.isHostClass());
             pushType(type);
             dupVal();
             compileAndConvert(args, constructor.getParameterTypes(), constructor.isVarArgs());
-            invokeAndCatchRuntimeException(javaClass, constructor, VOID, location);
+            invokeAndCatchHostClassMethod(javaClass, constructor, VOID, location);
           }
         }
       }
@@ -4014,22 +4032,27 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   }
 
   private void convertFromCharShortFloat() {
-    JactlType type = peek();
+    JactlType type = peek().unboxed();
     switch (type.getType()) {
       case CHAR:
+        unboxIfNeeded();
         invokeMethod(RuntimeUtils.CHAR_TO_STRING);
         break;
       case SHORT:
         // Nothing to do
+        unboxIfNeeded();
         setStackType(INT);
         break;
       case FLOAT:
+        unboxIfNeeded();
         mv.visitInsn(F2D);
         setStackType(DOUBLE);
         break;
-      case NUMBER:
-      case ANY:
-        invokeMethod(RuntimeUtils.CONVERT_TO_JACTL_TYPE);
+      default:
+        if (type.couldBeJactlType()) {
+          unboxIfNeeded();
+          invokeMethod(RuntimeUtils.CONVERT_TO_JACTL_TYPE);
+        }
         break;
     }
   }
@@ -4525,13 +4548,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
   }
 
   Void castTo(JactlType type, Expr expr, boolean couldBeNull, Location location) {
-    tryCatch(ClassCastException.class, false,
-             () -> convertOrCastTo(type, expr, couldBeNull, true, location),
-             () -> {
-               loadLocation(expr.location);
-               invokeMethod(RuntimeUtils.CLASS_CAST_EXCEPTION_ERROR);
-               mv.visitInsn(ATHROW);
-             });
+    convertOrCastTo(type, expr, couldBeNull, true, location);
     return null;
   }
   
@@ -4586,13 +4603,33 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     if (peek.is(INSTANCE) && peek.getInternalName().equals(type.getInternalName())) {
       return null;
     }
-    if (peek.is(ANY, MAP)) {
+    if (peek.is(ANY,MAP) && type.isJactlClass()) {
       convertToInstance(type, expr, location, location);
       return null;
     }
-    if (peek.is(INSTANCE)) {
-      if (peek.isCastableTo(type) || type.isCastableTo(peek)) {
-        checkCast(type);
+    if (!type.isPrimitive()) {
+      JactlType boxed = peek.boxed();
+      if (type.isHostClass()) {
+        if (boxed.is(LIST)) { boxed = ARRAY_LIST; }
+        if (boxed.is(MAP))  { boxed = LINKED_HASH_MAP; }
+      }
+      boolean isCastableTo   = boxed.isCastableTo(type);
+      boolean isCastableFrom = type.isCastableTo(boxed);
+      if (isCastableTo || isCastableFrom) {
+        box();
+        if (peek.is(ANY) || !isCastableTo) {
+          // Don't know type at compile time so we need to check for class cast errors at runtime
+          tryCatch(ClassCastException.class, false,
+                   () -> checkCast(type),
+                   () -> {
+                     loadLocation(expr.location);
+                     invokeMethod(RuntimeUtils.CLASS_CAST_EXCEPTION_ERROR);
+                     mv.visitInsn(ATHROW);
+                   });
+        }
+        else {
+          checkCast(type);
+        }
         return null;
       }
     }

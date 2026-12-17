@@ -139,6 +139,16 @@ by the predicate for the call to succeed.
 
 Note that inner classes will be passed using Java syntax (e.g. `a.b.c.SomeClass$InnerClass`).
 
+:::warning
+Scripts may get passed objects of any class either directly, as global variables, or inside lists, maps, arrays
+or other objects that are themselves passed in as globals or as the return values of host method invocations.
+Jactl only allows invoking methods whose declaring class is allowed, and checks the object's runtime class
+on every host-method call.
+However, Jactl may still call `toString()`, `equals()`, `hashCode()` and `compareTo()` on any object (for printing,
+string interpolation, comparison, sorting and use as Map keys), so these methods should not have side effects
+or expose sensitive data.
+:::
+
 ## allowHostClassLookup(boolean allowed)
 
 You can pass `true` as the value for this method if you are running trusted scripts and want to allow access to

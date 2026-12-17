@@ -21,11 +21,10 @@ import io.jactl.compiler.JactlClassLoader;
 import io.jactl.runtime.*;
 import org.objectweb.asm.Type;
 
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * JactlType objects are used to represent different types at compile time. They should not be used
@@ -101,7 +100,7 @@ public class JactlType extends JactlUserDataHolder {
   public static JactlType ANY           = createRefType(TypeEnum.ANY);
   public static JactlType FUNCTION      = createRefType(TypeEnum.FUNCTION);
 
-  public static JactlType VOID          = createRefType(TypeEnum.VOID);
+  public static JactlType VOID           = createRefType(TypeEnum.VOID);
   public static JactlType HEAPLOCAL      = createRefType(TypeEnum.HEAPLOCAL);
   public static JactlType OBJECT_ARR     = JactlType.arrayOf(ANY);
   public static JactlType LONG_ARR       = JactlType.arrayOf(LONG);
@@ -155,12 +154,16 @@ public class JactlType extends JactlUserDataHolder {
     put(Float.class, BOXED_FLOAT);
   }};
 
-  public static JactlType builtinTypeFromClass(Class<?> clss) {
-    return typeCache.get(clss);
-  }
-
+  private static final Class<?>[] JACTL_VALUE_CLASSES = {
+    String.class, Boolean.class, Byte.class, Integer.class, Long.class, Double.class, BigDecimal.class,
+    ArrayList.class, LinkedHashMap.class, Character.class, Short.class, Float.class
+  };  
+  
   public static JactlType INSTANCE       = createInstanceType(JactlClassDescriptor.getJactlObjectDescriptor());
 
+  public static JactlType ARRAY_LIST      = createHostClass(java.util.ArrayList.class, null).createInstanceType();
+  public static JactlType LINKED_HASH_MAP = createHostClass(java.util.LinkedHashMap.class, null).createInstanceType();
+  
   private TypeEnum type;
   private boolean  boxed;
   private boolean  isRef;
@@ -190,6 +193,10 @@ public class JactlType extends JactlUserDataHolder {
     
   private JactlType(TypeEnum type, boolean boxed, boolean isRef) {
     this(type, boxed, isRef, 1);
+  }
+
+  public static JactlType builtinTypeFromClass(Class<?> clss) {
+    return typeCache.get(clss);
   }
 
   private static JactlType createPrimitive(TypeEnum type) {
@@ -228,6 +235,10 @@ public class JactlType extends JactlUserDataHolder {
   
   public Class<?> getJavaClass() {
     return javaClass;
+  }
+  
+  public boolean isJactlClass() {
+    return is(INSTANCE,CLASS) && !isHostClass && !isRegisteredType;
   }
   
   public boolean isHostClass() {
@@ -297,6 +308,14 @@ public class JactlType extends JactlUserDataHolder {
 
   // Create instance type from class type
   public JactlType createInstanceType() {
+    if (isHostClass()) {
+      JactlType type = createInstanceType(javaClass);
+      type.isHostClass     = true;
+      type.javaClass       = javaClass;
+      type.internalName    = Type.getInternalName(javaClass);
+      type.classDescriptor = new HostClassDescriptor(javaClass, type, null);
+      return type;
+    }
     if (!is(CLASS)) {
       throw new IllegalStateException("Internal error: unexpected type " + this);
     }
@@ -874,6 +893,7 @@ public class JactlType extends JactlUserDataHolder {
   
   private boolean isConvertibleTo(JactlType otherType, boolean isCast, boolean isArrayElem) {
     if (otherType.isBoxedOrUnboxed(BOOLEAN))                                    { return true; }
+    if (this == otherType)                                                      { return true;}
     if (!isCast) {
       // Even if not normally convertible, when using "as" we support these conversions:
       //  - Anything can be converted to STRING or BOOLEAN
@@ -901,8 +921,8 @@ public class JactlType extends JactlUserDataHolder {
       if (isRef() && otherType.is(ANY))                                         { return true; }
     }
     if (isNumeric() && otherType.isNumeric())                                   { return true; }
-    if (is(MAP) && otherType.is(INSTANCE))                                      { return true; }
-    if (is(MAP,INSTANCE) && otherType.is(MAP,INSTANCE))                         { return true; }
+    if (is(MAP) && otherType.isJactlClass())                                    { return true; }
+    if (isJactlClass() && otherType.is(MAP))                                    { return true; }
     if (is(ARRAY) && otherType.is(ARRAY)) {
       JactlType elemType = getArrayElemType();
       JactlType otherElemType = otherType.getArrayElemType();
@@ -913,6 +933,11 @@ public class JactlType extends JactlUserDataHolder {
     if (is(LIST,ITERATOR,ARRAY) && otherType.is(LIST,ITERATOR,ARRAY))           { return true; }
     if (isBoxedOrUnboxed(otherType))                                            { return true; }
     if (is(STRING) && otherType.is(INT,LONG,BYTE) && !isArrayElem)              { return true; }  // for single chars --> ascii of char
+    if (isHostClass() || otherType.isHostClass()) {
+      Class cls = classFromType();
+      Class oclss = otherType.classFromType();
+      return oclss.isAssignableFrom(cls);
+    }
     return false;
   }
 
@@ -1035,32 +1060,27 @@ public class JactlType extends JactlUserDataHolder {
   }
 
   public Class classFromType() {
-    try {
-      switch (this.type) {
-        case BOOLEAN:       return isBoxed() ? Boolean.class : boolean.class;
-        case BYTE:          return isBoxed() ? Byte.class : byte.class;
-        case INT:           return isBoxed() ? Integer.class : int.class;
-        case LONG:          return isBoxed() ? Long.class    : long.class;
-        case DOUBLE:        return isBoxed() ? Double.class  : double.class;
-        case DECIMAL:       return BigDecimal.class;
-        case STRING:        return String.class;
-        case MAP:           return Map.class;
-        case LIST:          return List.class;
-        case INSTANCE:      return JactlObject.class;
-        case ANY:           return Object.class;
-        case FUNCTION:      return JactlMethodHandle.class;
-        case HEAPLOCAL:     return HeapLocal.class;
-        case ITERATOR:      return JactlIterator.class;
-        case MATCHER:       return RegexMatcher.class;
-        case CONTINUATION:  return Continuation.class;
-        case NUMBER:        return Number.class;
-        case CLASS:         return Class.class;
-        case ARRAY:         return javaClass != null ? javaClass : (javaClass = JactlClassLoader.forName(descriptor().replace('/', '.')));
-        default: throw new IllegalStateException("Internal error: unexpected type " + type);
-      }
-    }
-    catch (ClassNotFoundException e) {
-      throw new IllegalStateException("Error getting class for " + descriptor(), e);
+    switch (this.type) {
+      case BOOLEAN:       return isBoxed() ? Boolean.class : boolean.class;
+      case BYTE:          return isBoxed() ? Byte.class : byte.class;
+      case INT:           return isBoxed() ? Integer.class : int.class;
+      case LONG:          return isBoxed() ? Long.class    : long.class;
+      case DOUBLE:        return isBoxed() ? Double.class  : double.class;
+      case DECIMAL:       return BigDecimal.class;
+      case STRING:        return String.class;
+      case MAP:           return Map.class;
+      case LIST:          return List.class;
+      case ANY:           return Object.class;
+      case FUNCTION:      return JactlMethodHandle.class;
+      case HEAPLOCAL:     return HeapLocal.class;
+      case ITERATOR:      return JactlIterator.class;
+      case MATCHER:       return RegexMatcher.class;
+      case CONTINUATION:  return Continuation.class;
+      case NUMBER:        return Number.class;
+      case CLASS:         return Class.class;
+      case ARRAY:         return javaClass != null ? javaClass : Array.newInstance(getArrayElemType().classFromType(), 0).getClass();
+      case INSTANCE:      return isHostClass() ? javaClass : JactlObject.class;
+      default: throw new IllegalStateException("Internal error: unexpected type " + type);
     }
   }
 
@@ -1181,19 +1201,22 @@ public class JactlType extends JactlUserDataHolder {
     }
     return true;
   }
-
-  public boolean isCompatibleWithHostType(JactlType other) {
-    if (this.equals(other)) {
-      return true;
-    }
-    if (this.boxed().equals(other.boxed())) {
-      return true;
-    }
-    switch (other.getType()) {
-      case CHAR:  return this.is(STRING);
-      case SHORT: return this.isNumeric();
-      case FLOAT: return this.isNumeric();
+  
+  public static boolean couldBeJactlType(Class<?> clss) {
+    if (clss.isPrimitive()) { return false; }
+    for (Class<?> jClass: JACTL_VALUE_CLASSES) {
+      if (clss.isAssignableFrom(jClass)) {
+        return true;
+      }
     }
     return false;
+  }
+  
+  public boolean couldBeJactlType() {
+    if (is(ANY,NUMBER)) { return true;  }
+    if (!isHostClass()) {
+      return false;
+    }
+    return couldBeJactlType(getJavaClass());
   }
 }

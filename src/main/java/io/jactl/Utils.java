@@ -587,19 +587,25 @@ public class Utils {
   }
   
   public static void newArray(MethodVisitor mv, JactlType type, int numDimensions) {
-    switch (type.getArrayElemType().getType()) {
-      case BOOLEAN:  mv.visitIntInsn(NEWARRAY, T_BOOLEAN);                         break;
-      case BYTE:     mv.visitIntInsn(NEWARRAY, T_BYTE);                            break;
-      case CHAR:     mv.visitIntInsn(NEWARRAY, T_CHAR);                            break;
-      case SHORT:    mv.visitIntInsn(NEWARRAY, T_SHORT);                           break;
-      case INT:      mv.visitIntInsn(NEWARRAY, T_INT);                             break;
-      case LONG:     mv.visitIntInsn(NEWARRAY, T_LONG);                            break;
-      case FLOAT:    mv.visitIntInsn(NEWARRAY, T_FLOAT);                           break;
-      case DOUBLE:   mv.visitIntInsn(NEWARRAY, T_DOUBLE);                          break;
-      case ARRAY:    mv.visitMultiANewArrayInsn(type.descriptor(), numDimensions); break;
-      default:
-        mv.visitTypeInsn(ANEWARRAY, type.getArrayElemType().getInternalName());
-        break;
+    JactlType arrayElemType = type.getArrayElemType();
+    if (arrayElemType.isPrimitive()) {
+      switch (arrayElemType.getType()) {
+        case BOOLEAN:  mv.visitIntInsn(NEWARRAY, T_BOOLEAN);                         break;
+        case BYTE:     mv.visitIntInsn(NEWARRAY, T_BYTE);                            break;
+        case CHAR:     mv.visitIntInsn(NEWARRAY, T_CHAR);                            break;
+        case SHORT:    mv.visitIntInsn(NEWARRAY, T_SHORT);                           break;
+        case INT:      mv.visitIntInsn(NEWARRAY, T_INT);                             break;
+        case LONG:     mv.visitIntInsn(NEWARRAY, T_LONG);                            break;
+        case FLOAT:    mv.visitIntInsn(NEWARRAY, T_FLOAT);                           break;
+        case DOUBLE:   mv.visitIntInsn(NEWARRAY, T_DOUBLE);                          break;
+        default: throw new IllegalStateException("Unexpected type " + arrayElemType);
+      }
+    }
+    else if (arrayElemType.is(ARRAY)) {
+      mv.visitMultiANewArrayInsn(type.descriptor(), numDimensions);
+    }
+    else { 
+      mv.visitTypeInsn(ANEWARRAY, arrayElemType.getInternalName());
     }
   }
 

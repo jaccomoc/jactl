@@ -335,7 +335,9 @@ public class JactlContext {
      * @param predicate that returns true if access to static methods on the given class is allowed
      * @return the JactlContextBuilder instance
      */
-    public JactlContextBuilder allowHostClassLookup(Predicate<String> predicate) { allowHostClassLookup = predicate;  return this; }
+    public JactlContextBuilder allowHostClassLookup(Predicate<String> predicate) { 
+      allowHostClassLookup = predicate == null ? s -> false : predicate;
+      return this; }
 
     /**
      * This method allows the application to permit access to all classes from scripts, not just built-in types
@@ -780,7 +782,7 @@ public class JactlContext {
     if (desc != null) {
       return createInstanceType(desc);
     }
-    if (context != null && context.allowHostAccess && context.allowHostClassLookup != null && context.allowHostClassLookup.test(clss.getName())) {
+    if (context != null && context.allowHostAccess) {
       return createInstanceType(clss, true, context);
     }
     return defaultType;
@@ -862,25 +864,28 @@ public class JactlContext {
     int[] costs = new int[argTypes.size()];
     Class<?>[] parameterTypes = m.getParameterTypes();
     JactlType pType = null;
+    Class<?>  pClass = null;
     for (int i = 0; i < argTypes.size(); i++) {
       if (i < m.getParameterCount()) {
-        pType = typeFromHostClass(parameterTypes[i]);
+        pClass = parameterTypes[i];
+        pType = typeFromHostClass(pClass);
       }
       if (m.isVarArgs() && i == m.getParameterCount() - 1) {
         // If multiple args then use component type
         if (i != argTypes.size() - 1) {
           pType = pType.getArrayElemType();
-          costs[i] = conversionCost(argTypes.get(i), pType, compileTime);
+          pClass = pClass.getComponentType();
+          costs[i] = conversionCost(argTypes.get(i), pType, pClass, compileTime);
         }
         else {
           // Only one arg left so it could be an array to be passed to the var args.
           // Use smallest cost of arg vs array type or arg vs component type
-          costs[i] = Math.min(conversionCost(argTypes.get(i), pType, compileTime),
-                              conversionCost(argTypes.get(i), pType.getArrayElemType(), compileTime));
+          costs[i] = Math.min(conversionCost(argTypes.get(i), pType, pClass, compileTime),
+                              conversionCost(argTypes.get(i), pType.getArrayElemType(), pClass.getComponentType(), compileTime));
         }
       }
       else {
-        costs[i] = conversionCost(argTypes.get(i), pType, compileTime);
+        costs[i] = conversionCost(argTypes.get(i), pType, pClass, compileTime);
       }
     }
     return costs;
@@ -894,7 +899,7 @@ public class JactlContext {
     return type;
   }
   
-  private int conversionCost(JactlType argType, JactlType paramType, boolean compileTime) {
+  private int conversionCost(JactlType argType, JactlType paramType, Class<?> paramClass, boolean compileTime) {
     if (argType == null) {
       if (paramType.isRef()) {
         return 1;
@@ -912,6 +917,17 @@ public class JactlContext {
     }
     if (argType.is(ANY))                                        { return 1; }
     if (paramType.is(ANY))                                      { return 1; }
+
+    if (!paramType.isPrimitive() && (paramType.is(ANY) || paramType.isHostClass())) {
+      if (paramClass == Object.class) { return argType.equals(OBJECT_CAST) ? 0 : 1; }
+      Class<?> argClass = argType.boxed().classFromType();
+      if (argClass == List.class) argClass = ArrayList.class;
+      if (argClass == Map.class)  argClass = LinkedHashMap.class;
+      if (argClass == null)           { return 1; }  // unknown type at compile time
+      if (argClass == paramClass)     { return 0; }
+      return paramClass.isAssignableFrom(argClass) ? 1 : Integer.MAX_VALUE;
+    }
+    
     if (isNativeWidening(argType, paramType))                   { return 1; }
     if (paramType.isAssignableFrom(argType) || paramType.isAssignableFrom(argType.boxed())) { return 1; }
     if (isNonNativeWidening(argType, paramType))                { return 2; }
@@ -920,9 +936,12 @@ public class JactlContext {
     if (argType.is(STRING) && paramType.is(ARRAY) && paramType.getArrayElemType().is(BYTE)) { return 3; }
     if (argType.is(STRING) && paramType.is(ARRAY) && paramType.getArrayElemType().is(CHAR)) { return 3; }
     if (argType.is(STRING) && paramType.is(INT))                { return 4; }
-    if (paramType.is(BOOLEAN)) {
+    if (argType != OBJECT_CAST && paramType.is(BOOLEAN)) {
       // Truthiness
       return 4;
+    }
+    if (argType.is(ARRAY) && paramType.is(ARRAY)) {
+      return conversionCost(argType.getArrayElemType(), paramType.getArrayElemType(), paramClass.getComponentType(), compileTime);
     }
     return Integer.MAX_VALUE;
   }
@@ -1119,6 +1138,14 @@ public class JactlContext {
     
     //  More specific if cost is no worse on every arg but better on at least one arg
     boolean better = false;
+    
+    // If no args but both methods are varargs
+    if (costs1.length == 0 && paramTypes1.length == 1 && paramTypes2.length == 1 && m1.isVarArgs() && m2.isVarArgs()) {
+      if (paramTypes1[0] == paramTypes2[0]) { return false; }   // both same so neither more specific
+      // Second is super of first so first is more specific
+      return paramTypes2[0].getComponentType().isAssignableFrom(paramTypes1[0].getComponentType());
+    }
+    
     for (int i = 0; i < costs1.length; i++) {
       if (costs1[i] > costs2[i]) { return false; }
       if (costs1[i] < costs2[i]) { better = true; continue; }
@@ -1380,8 +1407,7 @@ public class JactlContext {
       if (returnType == float.class) { return methodHandle.asType(methodType.changeReturnType(double.class)); }
       if (returnType == char.class)  { return MethodHandles.filterReturnValue(methodHandle, RuntimeUtils.CHAR_TO_STRING.asMethodHandle()); }
       // Any return type that could return a char/short/float ...
-      if (!returnType.isPrimitive() &&
-          (returnType.isAssignableFrom(Character.class) || returnType.isAssignableFrom(Short.class) || returnType.isAssignableFrom(Float.class))) {
+      if (!returnType.isPrimitive() && JactlType.couldBeJactlType(returnType)) {
         return MethodHandles.filterReturnValue(methodHandle.asType(methodType.changeReturnType(Object.class)), RuntimeUtils.CONVERT_TO_JACTL_TYPE.asMethodHandle());
       }
       return methodHandle;

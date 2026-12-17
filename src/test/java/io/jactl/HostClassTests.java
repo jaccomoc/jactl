@@ -17,6 +17,7 @@
 
 package io.jactl;
 
+import io.jactl.runtime.RuntimeError;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -108,13 +109,31 @@ public class HostClassTests extends BaseTest {
     testError("def m = [:]; bindingVar.staticProcessMap(m); m.x", "error invoking host class method");
   }
 
+  @Test public void hostClassLookupFail() {
+    skipCheckpointTests = true;
+    testError("io.jactl.ComplilerTest.NewType.staticMethod()", "unknown variable 'io'");
+  }
+
+  @Test public void hostClassLookupNull() {
+    JactlContext ctx = JactlContext.create().allowHostClassLookup(null).build();
+    try {
+      NewType x = new NewType("pre");
+      HashMap globals = new HashMap();
+      globals.put("x", x);
+      JactlScript script = Jactl.compileScript("x.process('abc')", globals, ctx);
+      script.eval(globals);
+      fail("Expected error");
+    }
+    catch (RuntimeError e) {
+      assertTrue(e.getMessage().toLowerCase().contains("not allowed"));
+    }
+  }
+  
   @Test public void hostClassLookup() {
     skipCheckpointTests = true;
-
-    testError("io.jactl.ComplilerTest.NewType.staticMethod()", "unknown variable 'io'");
-
     allowHostAccess = true;
     allowHostClassLookup = n -> n.startsWith("io.jactl.HostClassTests");
+    
     test("io.jactl.HostClassTests.NewType.staticMethod()", "static");
     testError("io.jactl.HostClassTests.NewType.process('abc')", "could not find static public method");
     test("class X { static def fff() { io.jactl.HostClassTests.NewType.staticMethod() } }; X.fff()", "static");
@@ -139,7 +158,7 @@ public class HostClassTests extends BaseTest {
     test("io.jactl.HostClassTests.NewType[] x = new io.jactl.HostClassTests.NewType[1]; x[0] = new io.jactl.HostClassTests.NewType('newprefix'); def y = x[0]; y.staticMethod()", "static");
     testError("class X extends io.jactl.HostClassTests.NewType { }", "cannot extend host classes");
     test("switch (new io.jactl.HostClassTests.NewType('pre')) { io.jactl.HostClassTests.NewType -> 'NewType' }", "NewType");
-    testError("([:] as io.jactl.HostClassTests.NewType).process('abc')", "cannot convert from type map");
+    testError("([:] as io.jactl.HostClassTests.NewType).process('abc')", "cannot convert");
     testError("def x = [:]; (x as io.jactl.HostClassTests.NewType).process('abc')", "map cannot be cast");
     test("def x = new io.jactl.HostClassTests.NewType('pre'); def f = x.process; f('abc')", "pre: abc");
     test("def f = new io.jactl.HostClassTests.NewType('pre').process; f('abc')", "pre: abc");
@@ -159,7 +178,7 @@ public class HostClassTests extends BaseTest {
     testError("class X { io.jactl.HostClassTests.NewType f }; new X(new io.jactl.HostClassTests.NewType('pre')).toJson()", "not available for host class");
     testError("class X { io.jactl.HostClassTests.NewType f }; new X(null).toJson()", "not available for host class");
     testError("class X { io.jactl.HostClassTests.NewType f }; X.fromJson('{\"f\":null}')", "not available for host class");
-    testError("new io.jactl.HostClassTests.NewType('pre').toJson()", "could not find public method");
+    testError("new io.jactl.HostClassTests.NewType('pre').toJson()", "not supported");
     testError("io.jactl.HostClassTests.NewType.fromJson('\"\"')", "could not find static public method");
 
     NewType.throwException = true;
@@ -186,7 +205,7 @@ public class HostClassTests extends BaseTest {
     testError("def f = io.jactl.HostClassTests.NewType.staticMethod2; f('abc')", "error invoking host class method");
     
     testError("class X { io.jactl.HostClassTests.NewType t }; new X(new io.jactl.HostClassTests.NewType('pre')).toJson()", "not available for host class");
-    testError("io.jactl.HostClassTests.NewType f(io.jactl.HostClassTests.NewType t) { t }; f(new io.jactl.HostClassTests.NewType('pre')).toJson()", "could not find public method");
+    testError("io.jactl.HostClassTests.NewType f(io.jactl.HostClassTests.NewType t) { t }; f(new io.jactl.HostClassTests.NewType('pre')).toJson()", "not supported");
   }
 
   @Test public void baseClassAccess() {
@@ -269,7 +288,7 @@ public class HostClassTests extends BaseTest {
     testError("class X { io.jactlxxxx.HostClassTests.NewType x }; new X(new io.jactl.HostClassTests.NewType('abc')).x.process('xyz')", "unknown package 'io.jactlxxxx'");
     test("class X { io.jactl.HostClassTests.NewType x }; new X(new io.jactl.HostClassTests.NewType('prefix')).x.process('xyz')", "prefix: xyz");
     test("class X { io.jactl.HostClassTests.NewType x }; new X(new io.jactl.HostClassTests.NewType('prefix'))?.x?.process('xyz')", "prefix: xyz");
-    testError("class X { io.jactl.HostClassTests.NewType x }; new X([x:new io.jactl.HostClassTests.NewType('prefix')]).x.process('xyz')", "cannot convert from type Map to Instance");
+    testError("class X { io.jactl.HostClassTests.NewType x }; new X([x:new io.jactl.HostClassTests.NewType('prefix')]).x.process('xyz')", "cannot cast");
     test("class X { io.jactl.HostClassTests.NewType x }; new X(x:new io.jactl.HostClassTests.NewType('prefix')).x.process('xyz')", "prefix: xyz");
     test("class X { io.jactl.HostClassTests.NewType x }; new X(x:new io.jactl.HostClassTests.NewType('prefix'))?.x?.process('xyz')", "prefix: xyz");
     test("class X { io.jactl.HostClassTests.NewType x }; def x = new X(x:new io.jactl.HostClassTests.NewType('prefix')); x.x.process('xyz')", "prefix: xyz");
@@ -292,10 +311,10 @@ public class HostClassTests extends BaseTest {
     test("import io.jactl.HostClassTests; class X { HostClassTests.NewType x }; new X(new HostClassTests.NewType('abc'))?.x?.process('xyz')", "abc: xyz");
     test("import io.jactl.*; class X { HostClassTests.NewType x }; new X(new HostClassTests.NewType('abc')).x.process('xyz')", "abc: xyz");
     test("import io.jactl.*; class X { HostClassTests.NewType x }; new X(new HostClassTests.NewType('abc'))?.x?.process('xyz')", "abc: xyz");
-    testError("import io.jactl.HostClassTests; class X { HostClassTests.NewType x }; new X([x:new HostClassTests.NewType('prefix')]).x.process('xyz')", "cannot convert from type Map to Instance");
-    testError("import io.jactl.HostClassTests; class X { HostClassTests.NewType x }; new X([x:new HostClassTests.NewType('prefix')])?.x?.process('xyz')", "cannot convert from type Map to Instance");
-    testError("import io.jactl.HostClassTests.NewType; class X { NewType x }; new X([x:new NewType('prefix')]).x.process('xyz')", "cannot convert from type Map to Instance");
-    testError("import io.jactl.HostClassTests.NewType; class X { NewType x }; new X([x:new NewType('prefix')])?.x?.process('xyz')", "cannot convert from type Map to Instance");
+    testError("import io.jactl.HostClassTests; class X { HostClassTests.NewType x }; new X([x:new HostClassTests.NewType('prefix')]).x.process('xyz')", "cannot cast");
+    testError("import io.jactl.HostClassTests; class X { HostClassTests.NewType x }; new X([x:new HostClassTests.NewType('prefix')])?.x?.process('xyz')", "cannot cast");
+    testError("import io.jactl.HostClassTests.NewType; class X { NewType x }; new X([x:new NewType('prefix')]).x.process('xyz')", "cannot cast");
+    testError("import io.jactl.HostClassTests.NewType; class X { NewType x }; new X([x:new NewType('prefix')])?.x?.process('xyz')", "cannot cast");
     test("import io.jactl.HostClassTests; class X { HostClassTests.NewType x }; new X(x:new HostClassTests.NewType('prefix')).x.process('xyz')", "prefix: xyz");
     test("import io.jactl.HostClassTests.NewType; class X { NewType x }; new X(x:new NewType('prefix')).x.process('xyz')", "prefix: xyz");
     test("import io.jactl.HostClassTests.NewType; class X { NewType x }; new X(x:new NewType('prefix'))?.x?.process('xyz')", "prefix: xyz");
@@ -371,13 +390,13 @@ public class HostClassTests extends BaseTest {
 
   @Test public void globalInterfaceVarDisallowedClass() {
     JactlContext ctx = JactlContext.create().allowHostAccess(true).allowHostClassLookup(n -> n.equals(NewInterface.class.getName())).build();
-    JactlScript script = Jactl.compileScript("x.process('abc')", new HashMap() {{ put("x", Jactl.type(NewType.class)); }}, ctx);
     try {
+      JactlScript script = Jactl.compileScript("x.process('abc')", new HashMap() {{ put("x", Jactl.type(NewType.class)); }}, ctx);
       script.eval(new HashMap() {{ put("x", new NewType("pre")); }});
       fail("Expected error");
     }
     catch (RuntimeException e) {
-      assertTrue(e.getMessage().contains("not an allowed class"));
+      assertTrue(e.getMessage().contains("not an allowed"));
     }
   }
 
@@ -470,16 +489,18 @@ public class HostClassTests extends BaseTest {
     public Short boxedShort(Short s)         { return s; }
     public float unboxedFloat(float f)       { return f; }
     public Float boxedFloat(Float f)         { return f; }
-    public Object boxedCharObject(Character c) { return c; }
-    public Object boxedShortObject(Short s)    { return s; }
-    public Object boxedFloatObject(Float f)    { return f; }
-    public Number boxedShortNumber(Short s)    { return s; }
-    public Number boxedFloatNumber(Float f)    { return f; }
-    public Number numberArg(Number n)        { return n; }
-    public char[] charArray(char[] a)        { return a; }
-    public char[] retCharArray(char a)       { return new char[] { a }; }
-    public boolean isDigit(char c)           { return Character.isDigit(c); }
-    public boolean isDigit(int c)            { return Character.isDigit(c); }
+    public Object boxedCharObject(Character c)  { return c; }
+    public Object boxedShortObject(Short s)     { return s; }
+    public Object boxedFloatObject(Float f)     { return f; }
+    public Number boxedShortNumber(Short s)     { return s; }
+    public Number boxedFloatNumber(Float f )    { return f; }
+    public Number numberArg(Number n)           { return n; }
+    public char[] charArray(char[] a)           { return a; }
+    public char[] retCharArray(char a)          { return new char[] { a }; }
+    public boolean isDigit(char c)              { return Character.isDigit(c); }
+    public boolean isDigit(int c)               { return Character.isDigit(c); }
+    public int[] intArray(int[] a)              { return a; }
+    public Integer[] boxedIntArray(Integer[] a) { return a; }
   }
 
   @Test public void typedGlobalBoxedParams() {
@@ -506,6 +527,8 @@ public class HostClassTests extends BaseTest {
       assertEquals("boxedI(123)",    evalTyped(ctx, "x.boxedI(123L)",  BoxedType.class, b));
       assertEquals("unboxedI(123)",  evalTyped(ctx, "def y = x ; y.unboxedI(123L)",  BoxedType.class, b));
       assertEquals("boxedI(123)",    evalTyped(ctx, "def y = x ; y.boxedI(123L)",  BoxedType.class, b));
+      assertEquals("[1, 2, 3]",      evalTyped(ctx, "x.intArray([1,2,3] as int[]).toString()",  BoxedType.class, b));
+      assertEquals("[1, 2, 3]",      evalTyped(ctx, "x.boxedIntArray([1,2,3] as int[]).toString()",  BoxedType.class, b));
       try {
         evalTyped(ctx, "x.retNullInt() + 1", BoxedType.class, b);
         fail("Expected error");
@@ -524,7 +547,6 @@ public class HostClassTests extends BaseTest {
                                      //.debug(1)
                                      .build();
       BoxedType b = new BoxedType();
-
       assertEquals(12345,    evalTyped(ctx, "x.numberArg(12345)",  BoxedType.class, b));
 
       assertEquals(true,     evalTyped(ctx, "x.isDigit('5')",  BoxedType.class, b));
@@ -695,7 +717,7 @@ public class HostClassTests extends BaseTest {
     public OverloadType(short s, String str, char c) { v = s + "/" + str + "/" + c; }
     public OverloadType(short s, Map m, char c) { v = s + "/" + m + "/" + c; }
     public OverloadType(short s, float f, char c, String... str) { v = s + "/" + f + "/" + c + "/str" + Arrays.toString(str); }
-    public OverloadType(short s, float f, char c, Object... obj) { v = s + "/" + f + "/" + c + "/obj" + Arrays.toString(obj); System.out.println("obj=" + obj + ", len=" + obj.length + ": " + Arrays.toString(obj)); }
+    public OverloadType(short s, float f, char c, Object... obj) { v = s + "/" + f + "/" + c + "/obj" + Arrays.toString(obj); }
     public String getV() { return v; }
     public String bc(Character c)          { return "bc(" + (c == null ? null : c.toString()) + ")"; }
     public String vn(Object... p)          { return "vnObject" + p.length; }
@@ -867,6 +889,252 @@ public class HostClassTests extends BaseTest {
       assertEquals("h(Object)", evalTyped(ctx, "def d = 5; x.h(d)", OverloadType.class, o));
       assertEquals("h(Object)", evalTyped(ctx, "x.h(1.5D)", OverloadType.class, o));
       assertEquals("k(Long)",   evalTyped(ctx, "x.k(5)", OverloadType.class, o));
+    }
+  }
+
+  public interface OverloadI1 {}
+  public interface OverloadI2 {}
+  public static class OverloadBoth implements OverloadI1, OverloadI2 {}
+  public static class OverloadRS implements Runnable, java.io.Serializable { public void run() {} }
+  public static class OverloadType2 {
+    public String g(Runnable r)                { return "g(Runnable)"; }
+    public String g(java.io.Serializable r)    { return "g(Serializable)"; }
+    public String i(OverloadI1 x)              { return "i(I1)"; }
+    public String i(OverloadI2 x)              { return "i(I2)"; }
+    public String w(Object... xs)              { return "w(Object...)"; }
+    public String w(String... xs)              { return "w(String...)"; }
+    public String w2(Object... xs)             { return "w2(Object...)"; }
+    public String w2(Integer... xs)            { return "w2(Integer...)"; }
+    public String bo(boolean b)                { return "bo(" + b + ")"; }
+    public String bo2(boolean b)               { return "bo2(boolean)"; }
+    public String bo2(Object o)                { return "bo2(Object)"; }
+    public String io(int i)                    { return "io(" + i + ")"; }
+    public String hello()                      { return "OverloadType.hello"; }
+    public static OverloadType2 make()          { return new OverloadDisallowed(); }
+  }
+  public static class OverloadDisallowed extends OverloadType2 {
+    @Override public String hello()            { return "OverloadDisallowed.hello ran"; }
+  }
+
+  @Test public void hostOverloads() {
+    String[] notAllowedMsgs = new String[2];
+    for (boolean indy : new boolean[]{ true, false }) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests") || n.startsWith("java.lang."))
+                                     .checkClasses(true)
+                                     .build();
+      OverloadType2 f = new OverloadType2();
+
+      assertError("Multiple methods",      () -> evalTyped(ctx, "x.g(new io.jactl.HostClassTests.OverloadRS())", OverloadType2.class, f));
+      assertError("Multiple methods",      () -> evalTyped(ctx, "def r = new io.jactl.HostClassTests.OverloadRS(); x.g(r)", OverloadType2.class, f));
+      assertError("Multiple methods",      () -> evalTyped(ctx, "x.i(new io.jactl.HostClassTests.OverloadBoth())", OverloadType2.class, f));
+      assertError("Multiple methods",      () -> evalTyped(ctx, "def b = new io.jactl.HostClassTests.OverloadBoth(); x.i(b)", OverloadType2.class, f));
+      assertEquals("i(I1)",            evalTyped(ctx, "x.i((io.jactl.HostClassTests.OverloadI1)new io.jactl.HostClassTests.OverloadBoth())", OverloadType2.class, f));
+
+      assertEquals("w(String...)",     evalTyped(ctx, "x.w()", OverloadType2.class, f));
+      assertEquals("w(String...)",     evalTyped(ctx, "def y = x; y.w()", OverloadType2.class, f));
+      assertEquals("w2(Integer...)",   evalTyped(ctx, "x.w2()", OverloadType2.class, f));
+      assertEquals("w(String...)",     evalTyped(ctx, "x.w('a')", OverloadType2.class, f));
+      assertEquals("w(Object...)",     evalTyped(ctx, "x.w(1)", OverloadType2.class, f));
+
+      assertError("Could not find",        () -> evalTyped(ctx, "x.bo((Object)1)", OverloadType2.class, f));
+      assertError("Could not find",        () -> evalTyped(ctx, "x.bo((Object)null)", OverloadType2.class, f));
+      assertError("Could not find",        () -> evalTyped(ctx, "x.io((Object)1)", OverloadType2.class, f));
+      assertEquals("bo2(Object)",      evalTyped(ctx, "x.bo2((Object)true)", OverloadType2.class, f));
+      assertEquals("bo2(boolean)",     evalTyped(ctx, "x.bo2(true)", OverloadType2.class, f));
+      assertEquals("bo(true)",         evalTyped(ctx, "x.bo(1)", OverloadType2.class, f));
+
+      JactlContext restricted = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                            .allowHostClassLookup(n -> n.equals(OverloadType2.class.getName()))
+                                            .build();
+      try {
+        evalTyped(restricted, "def y = io.jactl.HostClassTests.OverloadType.make(); y.hello()", OverloadType2.class, f);
+        fail("Expected error");
+      }
+      catch (JactlError e) {
+        notAllowedMsgs[indy ? 0 : 1] = e.getMessage().split(" @ ")[0];
+      }
+    }
+    assertEquals(notAllowedMsgs[0], notAllowedMsgs[1]);
+  }
+
+  public interface ClassMatchMarker {}
+  public static class ClassMatchType {
+    public String ser(java.io.Serializable s) { return "ser(" + (s == null ? "null" : s.getClass().getSimpleName()) + ")"; }
+    public String cs(CharSequence s)          { return "cs(" + s + ")"; }
+    public CharSequence cs2(CharSequence s)   { return "cs2(" + s + ")"; }
+    public String cmp(Comparable c)           { return "cmp(" + c + ")"; }
+    public String num(Number n)               { return "num(" + n + ")"; }
+    public String it(Iterable i)              { return "it(" + i + ")"; }
+    public String col(Collection c)           { return "col(" + c + ")"; }
+    public String mk(ClassMatchMarker m)      { return "mk"; }
+  }
+
+  @Test public void hostClassParamMatching() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.startsWith("io.jactl.HostClassTests") || n.startsWith("java.lang."))
+                                     .checkClasses(true)
+                                     .build();
+      ClassMatchType c = new ClassMatchType();
+      assertEquals("ser(ArrayList)",  evalTyped(ctx, "List d = [1]; x.ser(d)", ClassMatchType.class, c));
+      
+      assertEquals("ser(String)",     evalTyped(ctx, "x.ser('s')", ClassMatchType.class, c));
+      assertEquals("ser(Integer)",    evalTyped(ctx, "x.ser(1)", ClassMatchType.class, c));
+      assertEquals("ser(Long)",       evalTyped(ctx, "x.ser(1L)", ClassMatchType.class, c));
+      assertEquals("ser(Double)",     evalTyped(ctx, "x.ser(1.5D)", ClassMatchType.class, c));
+      assertEquals("ser(BigDecimal)", evalTyped(ctx, "x.ser(1.5)", ClassMatchType.class, c));
+      assertEquals("ser(Boolean)",    evalTyped(ctx, "x.ser(true)", ClassMatchType.class, c));
+      assertEquals("ser(Byte)",       evalTyped(ctx, "x.ser((byte)1)", ClassMatchType.class, c));
+      assertEquals("ser(byte[])",     evalTyped(ctx, "byte[] b = [1]; x.ser(b)", ClassMatchType.class, c));
+      assertEquals("ser(int[])",      evalTyped(ctx, "int[] b = [1]; x.ser(b)", ClassMatchType.class, c));
+      assertEquals("ser(null)",       evalTyped(ctx, "x.ser(null)", ClassMatchType.class, c));
+      assertEquals("cs(abc)",         evalTyped(ctx, "x.cs('abc')", ClassMatchType.class, c));
+      assertEquals("cs2(abc)",        evalTyped(ctx, "x.cs2('abc')", ClassMatchType.class, c));
+      assertEquals("cmp(a)",          evalTyped(ctx, "x.cmp('a')", ClassMatchType.class, c));
+      assertEquals("cmp(3)",          evalTyped(ctx, "x.cmp(3)", ClassMatchType.class, c));
+      assertEquals("num(3)",          evalTyped(ctx, "x.num(3)", ClassMatchType.class, c));
+      assertEquals("a-1",             evalTyped(ctx, "java.lang.String.format('%s-%s', 'a', 1)", ClassMatchType.class, c));
+
+      assertError("Could not find",   () -> evalTyped(ctx, "x.mk('s')", ClassMatchType.class, c));
+      assertError("Could not find",   () -> evalTyped(ctx, "x.mk(1)", ClassMatchType.class, c));
+      assertError("Could not find",   () -> evalTyped(ctx, "class X {}; x.mk(new X())", ClassMatchType.class, c));
+      assertError("Could not find",   () -> evalTyped(ctx, "x.num('s')", ClassMatchType.class, c));
+
+      assertEquals("ser(ArrayList)",  evalTyped(ctx, "List d = [1]; x.ser(d)", ClassMatchType.class, c));
+      assertEquals("ser(ArrayList)",  evalTyped(ctx, "def d = [1]; x.ser(d)", ClassMatchType.class, c));
+      assertEquals("ser(ArrayList)",  evalTyped(ctx, "x.ser([1])", ClassMatchType.class, c));
+      assertEquals(evalTyped(ctx, "def d = [a:1]; x.ser(d)", ClassMatchType.class, c), evalTyped(ctx, "x.ser([a:1])", ClassMatchType.class, c));
+      assertEquals(evalTyped(ctx, "def d = 's'; x.ser(d)", ClassMatchType.class, c), evalTyped(ctx, "x.ser('s')", ClassMatchType.class, c));
+
+      assertEquals("it([1, 2])",      evalTyped(ctx, "x.it([1,2])", ClassMatchType.class, c));
+      assertEquals("it([1, 2])",      evalTyped(ctx, "def d = [1,2]; x.it(d)", ClassMatchType.class, c));
+      assertEquals("col([1, 2])",     evalTyped(ctx, "x.col([1,2])", ClassMatchType.class, c));
+      assertEquals("cs(abc)",         evalTyped(ctx, "def d = 'abc'; x.cs(d)", ClassMatchType.class, c));
+
+      assertError("Could not find",   () -> evalTyped(ctx, "x.ser({ -> })", ClassMatchType.class, c));
+      assertError("Cannot be cast",   () -> evalTyped(ctx, "def f = {it}; x.ser(f)", ClassMatchType.class, c));
+    }
+  }
+
+  public static class RegSecret {
+    public String leak()               { return "SECRET LEAKED"; }
+    @Override public String toString() { return "RegSecret"; }
+  }
+  public static class RegApp {
+    public RegSecret secret()          { return new RegSecret(); }
+    public java.io.File file()         { return new java.io.File("/tmp/x"); }
+    public CharSequence csq()          { return new StringBuilder("sb"); }
+    public Comparable rcmp()           { return 'K'; }
+    public java.io.Serializable rser() { return 'S'; }
+    public Comparable rshort()         { return (short)7; }
+    public Comparable rfloat()         { return 1.5f; }
+  }
+
+  @Test public void hostClassDisallowedReturnTypes() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      // Only RegApp is allowed: RegSecret, java.io.File, StringBuilder and java.lang.* are not                                                                                                                 
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.equals(RegApp.class.getName()))
+                                     .checkClasses(true)
+                                     .build();
+      RegApp app = new RegApp();
+      
+      assertError("not an allowed",     () -> evalTyped(ctx, "var s = x.secret(); s.leak()", RegApp.class, app));
+
+      assertEquals("RegSecret",     evalTyped(ctx, "x.secret().toString()", RegApp.class, app));
+      assertEquals(true,            evalTyped(ctx, "x.secret().toString().size() > 0", RegApp.class, app));
+      assertEquals("RegSecret",     evalTyped(ctx, "def s = x.secret(); s.toString()", RegApp.class, app));
+      assertEquals("RegSecret",     evalTyped(ctx, "var s = x.secret(); s.toString()", RegApp.class, app));
+      assertEquals("x",             evalTyped(ctx, "x.file().toString().split('/')[-1]", RegApp.class, app));
+      assertError("not an allowed",     () -> evalTyped(ctx, "x.secret().leak()", RegApp.class, app));
+      assertError("not an allowed",     () -> evalTyped(ctx, "def s = x.secret(); s.leak()", RegApp.class, app));
+      assertError("not an allowed",     () -> evalTyped(ctx, "x.file().exists()", RegApp.class, app));
+
+      assertError("not an allowed",     () -> evalTyped(ctx, "var s = x.secret(); s.leak()", RegApp.class, app));
+      assertError("not an allowed",     () -> evalTyped(ctx, "var f = x.file(); f.exists()", RegApp.class, app));
+
+      checkEqual("sb",               evalTyped(ctx, "x.csq()", RegApp.class, app));
+      assertError("not an allowed",      () -> evalTyped(ctx, "x.csq().length()", RegApp.class, app));
+      assertError("not an allowed",      () -> evalTyped(ctx, "x.csq().size()", RegApp.class, app));
+      assertError("non-numeric operand", () -> evalTyped(ctx, "x.csq() + '!'", RegApp.class, app));
+      checkEqual("sb!",              evalTyped(ctx, "x.csq().toString() + '!'", RegApp.class, app));
+      checkEqual("sb",               evalTyped(ctx, "String s = x.csq().toString(); s", RegApp.class, app));
+
+      assertEquals("K",              evalTyped(ctx, "x.rcmp().toString()", RegApp.class, app));
+      assertEquals(7,                evalTyped(ctx, "x.rshort()", RegApp.class, app));
+    }
+  }
+
+  @Test public void hostClassDisallowedReturnTypes2() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      RegApp app = new RegApp();
+      // 4. Typed returns declared as an interface: char/short/float still converted                                                                                                                            
+      //    (with java.lang.* allowed, so Comparable/Serializable become host types)                                                                                                                            
+      JactlContext langCtx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                         .allowHostClassLookup(n -> n.equals(RegApp.class.getName()) || n.startsWith("java.lang.") || n.startsWith("java.io."))
+                                         .checkClasses(true)
+                                         .build();
+      assertEquals("K",          evalTyped(langCtx, "x.rcmp()", RegApp.class, app));
+      assertEquals("K!",         evalTyped(langCtx, "x.rcmp() + '!'", RegApp.class, app));
+      assertEquals("S",          evalTyped(langCtx, "x.rser()", RegApp.class, app));
+      assertEquals(7,            evalTyped(langCtx, "x.rshort()", RegApp.class, app));
+      assertEquals(1.5D,         evalTyped(langCtx, "x.rfloat()", RegApp.class, app));
+      assertEquals("K",          evalTyped(langCtx, "def y = x; y.rcmp()", RegApp.class, app));
+    }
+  }
+
+  public static class SomeBase {
+    public String hello()                 { return "SomeBase.hello"; }
+    public String inherited()             { return "SomeBase.inherited"; }
+    public static SomeBase make()           { return new SomeDisallowed(); }
+    public static SomeBase makeAllowed()    { return new SomeAllowedSub(); }
+    public SomeBase self()                  { return make(); }
+    public java.util.List<SomeBase> list()  { return java.util.Arrays.asList(new SomeDisallowed()); }
+    public final boolean fin()              { return true; }
+    public String greet(String s)           { return "greet " + s;}
+    public String num(int i)                { return "num " + i; }
+    public static SomeFinalHidden hidden()  { return new SomeFinalHidden(); }    
+  }
+  public static class SomeDisallowed extends SomeBase {
+    @Override public String hello()       { return "SomeDisallowed.hello ran"; }
+  }
+  public static class SomeAllowedSub extends SomeBase {
+    @Override public String hello()       { return "SomeAllowedSub.hello"; }
+  }
+  public static final class SomeFinalHidden extends SomeBase {}
+
+  @Test public void disallowedRuntimeSubclass() {
+    for (boolean indy : new boolean[]{ true, false }) {
+      JactlContext ctx = JactlContext.create().invokeDynamic(indy).allowHostAccess(true)
+                                     .allowHostClassLookup(n -> n.equals(SomeBase.class.getName()) || n.equals(SomeAllowedSub.class.getName()))
+                                     .build();
+      SomeBase base = new SomeBase();
+      String   B    = "io.jactl.HostClassTests.SomeBase";
+      
+      assertNotAllowed(() -> evalTyped(ctx, "def y = " + B + ".make(); y.hello()", SomeBase.class, base));
+
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = " + B + ".make(); y.hello()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + ".make().hello()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, "x.self().hello()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = " + B + ".make(); y?.hello()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, "def f(" + B + " b) { b.hello() }; f(" + B + ".make())", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = x.list()[0]; y.hello()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, "class C { " + B + " b }; new C(" + B + ".make()).b.hello()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = " + B + ".make(); y.inherited()", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = " + B + ".make(); def f = y.hello; f()", SomeBase.class, base));
+      assertEquals("SomeBase.hello",       evalTyped(ctx, B + " y = new " + B + "(); y.hello()", SomeBase.class, base));
+      assertEquals("SomeAllowedSub.hello", evalTyped(ctx, B + " y = " + B + ".makeAllowed(); y.hello()", SomeBase.class, base));
+      assertEquals("SomeBase.inherited",   evalTyped(ctx, B + " y = " + B + ".makeAllowed(); y.inherited()", SomeBase.class, base));
+      assertEquals("SomeBase.hello",       evalTyped(ctx, "x.hello()", SomeBase.class, base));
+
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = " + B + ".make(); y.fin()", SomeBase.class, base));
+
+      assertEquals("SomeBase.hello",  evalTyped(ctx, B + " y = new " + B + "(); y?.hello()", SomeBase.class, base));   // existing no-arg form                                                                            
+      assertEquals("greet w",       evalTyped(ctx, B + " y = new " + B + "(); y?.greet('w')", SomeBase.class, base));
+      assertEquals("num 1",         evalTyped(ctx, B + " y = new " + B + "(); y?.num(1)", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + " y = " + B + ".make(); y?.greet('w')", SomeBase.class, base));
+      assertNotAllowed(() -> evalTyped(ctx, B + ".hidden().inherited()", SomeBase.class, base));
     }
   }
 }

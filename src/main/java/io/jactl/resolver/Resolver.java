@@ -2211,7 +2211,8 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
         expr.methodNameExpr.parentType = parentType;
       }
 
-      if (parentType.isHostClass()) {
+      FunctionDescriptor descriptor = lookupMethod(parentType, expr.methodName);
+      if (descriptor == null && parentType.isHostClass()) {
         if (isNamedArgs(expr.args)) {
           error("Host class method invocation does not support named arguments", expr.leftParen);
           return expr.type = ANY;
@@ -2225,10 +2226,10 @@ public class Resolver implements Expr.Visitor<JactlType>, Stmt.Visitor<Void> {
           return expr.type = ANY;
         }
         expr.hostClassMethod = m;
-        return expr.type = Utils.hostToJactlType(jactlContext.typeFromClass(m.getReturnType()));
+        JactlType type = jactlContext.typeFromClass(m.getReturnType());
+        return expr.type = type.couldBeJactlType() ? ANY : Utils.hostToJactlType(type);
       }
       
-      FunctionDescriptor descriptor = lookupMethod(parentType, expr.methodName);
       if (descriptor != null) {
         if (parentType.is(CLASS) && !descriptor.isStaticMethod) {
           error("No static method '" + expr.methodName + "' exists for " + parentType, expr.location);
