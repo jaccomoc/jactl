@@ -670,7 +670,7 @@ public class SwitchTests extends BaseTest {
     testError("List x = [1,2,3]; switch(x) { i -> i; [1,4,3] -> 7 }", "covered by a previous pattern");
     testError("List x = [1,2,3]; switch(x) { List i -> i; [1,4,3] -> 7 }", "covered by a previous pattern");
     test("List x = [1,2,3]; switch(x) { i -> i }", Utils.listOf(1,2,3));
-    testError("List x = [1,2,3]; switch(x) { int i -> i }", "type of binding variable not compatible");
+    testError("List x = [1,2,3]; switch(x) { int i -> i }", "not compatible");
     test("List x = [1,2,3]; switch(x) { List i -> i }", Utils.listOf(1,2,3));
     test("List x = [1,2,3]; switch(x) { def i -> i }", Utils.listOf(1,2,3));
     test("List x = [1,2,3]; switch(x.size()) { int i -> i }", 3);
@@ -687,7 +687,7 @@ public class SwitchTests extends BaseTest {
     testError("List a = [1,2,3]; switch(a) { i -> i; [1,4,3] -> 7 }", "covered by a previous pattern");
     testError("List a = [1,2,3]; switch(a) { List i -> i; [1,4,3] -> 7 }", "covered by a previous pattern");
     test("List a = [1,2,3]; switch(a) { i -> i }", Utils.listOf(1,2,3));
-    testError("List a = [1,2,3]; switch(a) { int i -> i }", "type of binding variable not compatible");
+    testError("List a = [1,2,3]; switch(a) { int i -> i }", "not compatible");
     test("List a = [1,2,3]; switch(a) { List i -> i }", Utils.listOf(1,2,3));
     testError("List a = [1,2,3]; switch(a) { List a -> a }", "binding variable 'a' shadows another variable");
     test("List a = [1,2,3]; switch(a) { def i -> i }", Utils.listOf(1,2,3));

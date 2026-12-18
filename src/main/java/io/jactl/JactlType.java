@@ -910,10 +910,11 @@ public class JactlType extends JactlUserDataHolder {
       if (is(MAP, INSTANCE) && otherType.is(MAP, INSTANCE))                     { return true; }
     }
     // Allow conversion between Strings and byte[]
-    if (is(STRING) && otherType.is(ARRAY) && otherType.arrayType.is(BYTE))      { return true; }
-    if (is(ARRAY) && arrayType.is(BYTE) && otherType.is(STRING))                { return true; }
+    if (is(STRING) && otherType.is(ARRAY) && otherType.getArrayElemType().is(BYTE)) { return true; }
+    if (is(ARRAY) && getArrayElemType().is(BYTE) && otherType.is(STRING))           { return true; }
 
-    if (this.type == TypeEnum.INSTANCE && otherType.type == TypeEnum.INSTANCE)  { return otherType.isAssignableFrom(this); }
+    if (this.getType() == TypeEnum.INSTANCE && otherType.getType() == TypeEnum.INSTANCE)  { return otherType.isAssignableFrom(this); }
+    
     if (is(CLASS) || otherType.is(CLASS))                                       { return false; }
     if (is(ANY) || otherType.is(ANY)) {
       if (!isArrayElem)                                                         { return true; }
@@ -938,7 +939,7 @@ public class JactlType extends JactlUserDataHolder {
       Class oclss = otherType.classFromType();
       return oclss.isAssignableFrom(cls);
     }
-    return false;
+    return getType() == otherType.getType();
   }
 
   public boolean isAssignableFrom(JactlType otherType) {
@@ -1178,11 +1179,8 @@ public class JactlType extends JactlUserDataHolder {
     if (!(obj instanceof JactlType)) {
       return false;
     }
-    if (obj instanceof DelegatingJactlType) {
-      obj = ((DelegatingJactlType)obj).getDelegate();
-    }
     JactlType other = (JactlType)obj;
-    if (this.type != other.type) {
+    if (this.getType() != other.getType()) {
       return false;
     }
     // If one is boxed and the other isn't...

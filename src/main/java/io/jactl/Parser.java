@@ -2639,6 +2639,9 @@ public class Parser {
       advance();
       return new Expr.Literal(previous().newLiteral(previous().getChars()));
     }
+    else {
+      unexpected("expecting a map key", true);
+    }
 
     return null;
   }

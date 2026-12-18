@@ -24,7 +24,9 @@ import io.jactl.runtime.TimeoutError;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -1344,5 +1346,67 @@ public class CompilerTest3 extends BaseTest {
     test("class X{}; X x = new X(); def r = []; for (int i = 0; i < 2; i++) { r <<= switch (x) { X -> 1; default -> 2 }; x = null }; r", Utils.listOf(1, 2));
     test("class X{}; X x = new X(); def r = []; for (int i = 0; i < 2; i++) { r <<= switch (x) { X -> 1; def -> 2 }; x = null }; r", Utils.listOf(1, 2));
     test("class X{}; X x = new X(); k(); def k() { x = null }; switch (x) { X -> 1; default -> 2 }", 2);
+  }
+
+  @Test public void varTypeConversions() {
+    test("var b = new byte[2]; b = 'ab'; \"${b as List}\"", "[97, 98]");
+    test("var arr = [1,2] as int[]; arr as List", Utils.listOf(1, 2));
+    test("var arr = [1,2] as int[]; def l = arr as List; l.size()", 2);
+    testError("class A {}; class B {}; var y = new A(); y = new B()", "cannot cast");
+    test("class A { int i = 1 }; class B extends A {}; var y = new A(); y = new B(); y.i", 1);
+    test("var g = { it }; var h = g; h(3)", 3);
+    test("int[] arr = [1,2] as int[]; arr as List", Utils.listOf(1, 2));
+    test("byte[] b = new byte[2]; b = 'ab'; \"${b as List}\"", "[97, 98]");
+    testError("class A {}; class B {}; A y = new A(); y = new B()", "cannot cast");
+  }
+
+  @Test public void forInOverClosureListLiteral() {
+    test("def r = 0; for (g in [{ it + 1 }, { it * 10 }]) { r += g(1) }; r", 12);
+    test("def r = []; for (g in [{ x -> x + 1 }]) { r <<= g(1) }; r", Utils.listOf(2));
+    test("def r = 0; for (var g in [{ it + 1 }]) { r += g(1) }; r", 2);
+    test("def fs = [{ it + 1 }]; def r = 0; for (g in fs) { r += g(1) }; r", 2);
+  }
+
+  @Test public void evalInStaticMethod() {
+    test("class X { def s(x) { eval('y * 2', [y:x]) } }; new X().s(3)", 6);
+    test("class X { static def s(x) { eval('y * 2', [y:x]) } }; X.s(3)", 6);
+    test("class X { static def s() { eval('1 + 2') } }; X.s()", 3);
+    test("class X { def s(x) { def v = [y:x,z:0]; eval('z = y * 2', v); v.z } }; new X().s(4)", 8);
+    test("class X { static def s(x) { def v = [y:x,z:0]; eval('z = y * 2', v); v.z } }; X.s(4)", 8);
+    test("class X { def s(x) { eval('y * 2', [y:x]) } }; new X().s(3)", 6);
+  }
+
+  @Test public void closureForwardCallClosingOverItself() {
+    testError("def cc = { x -> x <= 0 ? 0 : x + dd(x-1) }; def dd(x) { x <= 0 ? 0 : cc(x) }; cc(3)", "not yet been initialised");
+    test("def cc; cc = { x -> x <= 0 ? 0 : x + dd(x-1) }; def dd(x) { x <= 0 ? 0 : cc(x) }; cc(3)", 6);
+  }
+
+  @Test public void mapLiteralMissingKey() {
+    testError("def m = [a:1, :2]", "unexpected token");
+    testError("def m = [:2]", "unexpected token");
+    testError("def m = [a:1, 2]", "unexpected token");
+  }
+
+  @Test public void opAssignNullConstant() {
+    test("String s = 'ab'; s = s + null; s", "abnull");
+    test("String s = 'ab'; s += 'null'; s", "abnull");
+    test("String s = 'ab'; s += null; s", "abnull");
+    test("def s = 'ab'; s += null; s", "abnull");
+    test("def l = [1]; l += null; l", Utils.listOf(1, null));
+    testError("int i = 1; i += null", "null");
+    test("String s = 'ab'; s = s + null; s", "abnull");
+  }
+
+  @Test public void cliGlobalsScriptReturningNull() throws Exception {
+    File globals = File.createTempFile("jactl-globals", ".jactl");
+    globals.deleteOnExit();
+    Files.write(globals.toPath(), "null".getBytes());
+    try {
+      new Jactl().run(new String[]{ "-g", globals.getPath(), "-e", "'x'" });
+      fail("Expected error");
+    }
+    catch (RuntimeException e) {
+      assertTrue(e.getMessage().toLowerCase().contains("non-map object of type: null"));
+    }
   }
 }  

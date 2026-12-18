@@ -302,7 +302,7 @@ public class ExampleTests {
     }
     catch (Throwable e) {
       assertTrue(e.getMessage().contains("String with multiple chars cannot be cast to int"));
-      assertTrue(e.getMessage().contains("CompileError"));
+      assertTrue(e instanceof CompileError);
     }
     finally {
       System.setOut(out);

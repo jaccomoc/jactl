@@ -371,7 +371,7 @@ public class SwitchResolver {
           pattern.type = caseExpr.switchSubject.type;
         }
         else if (!caseExpr.switchSubject.type.isConvertibleTo(pattern.type)) {
-          resolver.error("Type of binding variable not compatible with switch expression type", pattern.location);
+          resolver.error("Type of binding variable (" + pattern.type + ") not compatible with switch expression type (" + caseExpr.switchSubject.type + ")", pattern.location);
         }
         Stmt.VarDecl varDecl = resolver.createVarDecl((Expr.VarDecl) pattern);
         resolver.resolve(varDecl);

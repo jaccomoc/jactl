@@ -3419,8 +3419,8 @@ public class RuntimeUtils {
     return data;
   }
 
-  public static final MethodRef EVAL_SCRIPT_METHOD = Utils.getMethod(RuntimeUtils.class, "evalScript", Continuation.class, String.class, Map.class, ClassLoader.class);
-  public static Object evalScript(Continuation c, String code, Map bindings, ClassLoader classLoader) {
+  public static final MethodRef EVAL_SCRIPT_METHOD = Utils.getMethod(RuntimeUtils.class, "evalScript", Continuation.class, String.class, Map.class);
+  public static Object evalScript(Continuation c, String code, Map bindings) {
     if (c != null) {
       return c.getResult();
     }
@@ -3447,7 +3447,7 @@ public class RuntimeUtils {
   }
   public static JactlMethodHandle eval$cHandle = RuntimeUtils.lookupMethod(RuntimeUtils.class, "eval$c", Object.class, Continuation.class);
   public static Object eval$c(Continuation c) {
-    return evalScript(c, null, null, null);
+    return evalScript(c, null, null);
   }
 
   private static Function<Map<String,Object>,Object> compileScript(String code, Map bindings, JactlContext context) {

@@ -593,6 +593,7 @@ public class Restorer {
         case LIST:       return Array.newInstance(List.class, dimensions);
         case MAP:        return Array.newInstance(Map.class, dimensions);
         case INSTANCE:   return Array.newInstance(getJactlClass(type.getInternalName()), dimensions);
+        case FUNCTION:   return Array.newInstance(JactlMethodHandle.class, dimensions);
         default:         return Array.newInstance(Object.class, dimensions);
       }
     }

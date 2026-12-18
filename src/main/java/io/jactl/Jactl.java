@@ -465,7 +465,7 @@ public class Jactl {
         String globalsScript = new String(Files.readAllBytes(Paths.get(globalsScriptFile)));
         try {
           Object globalsObj = Jactl.eval(globalsScript, globals, context);
-          if (globalsObj != null && !(globalsObj instanceof Map)) {
+          if (globalsObj == null || !(globalsObj instanceof Map)) {
             error("Script '" + globalsScriptFile + "' for global variables returned non-map object of type: " + RuntimeUtils.classNameOf(globalsObj));
           }
           globals.putAll((Map) globalsObj);
@@ -493,6 +493,9 @@ public class Jactl {
       if (!context.printLoop() && !context.nonPrintLoop && result != null && !printInvoked.get()) {
         System.out.println(result);
       }
+    }
+    catch (RuntimeException e) {
+      throw e;
     }
     catch (Throwable t) {
       error(t);

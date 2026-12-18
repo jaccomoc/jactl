@@ -3163,11 +3163,6 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                        else {
                          loadNull(MAP);
                        }
-                       // Need to get our JactlContext from our class loader so pass in our class loader
-                       //   this.getClass().getClassLoader();
-                       loadLocal(0);
-                       invokeMethod(OBJECT_GET_CLASS_METHOD);
-                       invokeMethod(CLASS_GET_CLASS_LOADER_METHOD);
                      },
                      () -> {
                        invokeMethod(RuntimeState.INCREMENT_EVAL_NESTING);
@@ -4152,7 +4147,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
                                                       .collect(Collectors.toList());
       if (badVars.size() > 0) {
         boolean plural = badVars.size() > 1;
-        error("Function " + funDecl.nameToken.getStringValue() + " closes over variable" +
+        error((funDecl.nameToken == null ? "Closure" : "Function " + funDecl.nameToken.getStringValue()) + " closes over variable" +
               (plural ? "s " : " ") + String.join(",", badVars.toArray(new String[badVars.size()])) +
               " that " + (plural ? "have" : "has") + " not yet been initialised", funDecl.location);
       }
@@ -5128,8 +5123,9 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       case LIST:
         // When we don't know the type
         loadVar(varDecl);
+        box();
         if (amount == null) {
-          swap();
+          loadConst(null);
         }
         incOrDecValue(isInc, amount, operator);
         convertTo(varDecl.type, identifierExpr, false, operator);
@@ -6052,7 +6048,7 @@ public class MethodCompiler implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
       // Also creates debug label for variable
       allocateHeapLocal(var);
     }
-    else if (!type.is(FUNCTION) && (!var.isHeapLocal || var.isPassedAsHeapLocal)) {
+    else if ((!type.is(FUNCTION) || var.funDecl == null) && (!var.isHeapLocal || var.isPassedAsHeapLocal)) {
       // Create label for debug info unless we have a parameter about to be converted or we are a function
       // (because functions need to create bound method handle before creating label)
       mv.visitLabel(var.declLabel = new Label());   // Label for debugger
