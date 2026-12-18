@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.time.LocalDate;
@@ -1408,5 +1409,39 @@ public class CompilerTest3 extends BaseTest {
     catch (RuntimeException e) {
       assertTrue(e.getMessage().toLowerCase().contains("non-map object of type: null"));
     }
+  }
+
+  @Test public void cliError() throws Exception {
+    PrintStream origErr = System.err;
+    ByteArrayOutputStream err = new ByteArrayOutputStream();
+    System.setErr(new PrintStream(err, true));
+    try {
+      new Jactl().run(new String[]{ "-e", "1/0" });
+      fail("Expected error");
+    }
+    catch (RuntimeException e) {
+      // expected
+    }
+    finally {
+      System.setErr(origErr);
+    }
+    assertTrue(err.toString().toLowerCase().contains("divide by zero"));
+  }
+
+  @Test public void cliVerboseError() throws Exception {
+    PrintStream origErr = System.err;
+    ByteArrayOutputStream err = new ByteArrayOutputStream();
+    System.setErr(new PrintStream(err, true));
+    try {
+      new Jactl().run(new String[]{ "-Ee", "xyz" });
+      fail("Expected error");
+    }
+    catch (RuntimeException e) {
+      // expected
+    }
+    finally {
+      System.setErr(origErr);
+    }
+    assertTrue(err.toString().toLowerCase().contains("unknown variable"));
   }
 }  

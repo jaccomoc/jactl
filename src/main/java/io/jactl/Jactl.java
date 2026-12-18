@@ -494,9 +494,6 @@ public class Jactl {
         System.out.println(result);
       }
     }
-    catch (RuntimeException e) {
-      throw e;
-    }
     catch (Throwable t) {
       error(t);
     }
@@ -530,20 +527,28 @@ public class Jactl {
 
   private void error(Throwable t) {
     if (t instanceof CompileError) {
-      error(((CompileError)t).getMessage(verbose));
+      printErr(verbose ? null : t.getClass(), ((CompileError)t).getMessage(verbose));
+      throw (CompileError)t;
     }
     if (verbose) {
       t.printStackTrace(System.err);
-      throw new RuntimeException(t.getMessage(), t);
+      if (t instanceof RuntimeException) {
+        throw (RuntimeException)t;
+      }
     }
     else {
-      error(t.getClass().getName() + ": " + t.getMessage());
+      printErr(t.getClass(), t.getMessage());
     }
+    throw new RuntimeException(t.getMessage(), t);
   }
 
   private static void error(String msg) {
-    System.err.println(msg);
     throw new RuntimeException(msg);
+  }
+  
+  private static void printErr(Class errClass, String msg) {
+    String errMsg = errClass == null || errClass == RuntimeException.class ? msg : errClass.getSimpleName() + ": " + msg;
+    System.err.println(errMsg);
   }
 
   private JactlClassDescriptor lookup(String internalName, List<File> roots) {

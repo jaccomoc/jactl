@@ -309,9 +309,9 @@ public class ExampleTests {
     }
   }
 
-  private String readResource(String resource) throws IOException {
+  public static String readResource(String resource) throws IOException {
     StringBuilder sb = new StringBuilder();
-    try (InputStream in = getClass().getResourceAsStream(resource)) {
+    try (InputStream in = ExampleTests.class.getResourceAsStream(resource)) {
       int c;
       while ((c = in.read()) != -1) { sb.append((char) c); }
     }
@@ -327,7 +327,7 @@ public class ExampleTests {
   
   @Test public void jactlGenerateClasses() throws IOException {
     String       jactlSource = readResource("/io/jactl/benchmarks/GenerateClasses.jactl");
-    JactlContext ctx         = JactlContext.create().debug(1).async(false).build();
+    JactlContext ctx         = JactlContext.create().debug(0).async(false).build();
     HashMap      globals     = new HashMap() {{ put("source", ""); }};
     JactlScript  script      = Jactl.compileScript(jactlSource, globals, ctx);
     script.eval(globals);
@@ -350,5 +350,49 @@ public class ExampleTests {
     Future<Object> future = script.run(globalValues, new StringReader("1\n2\n3\n"), new PrintWriter(out));
     assertEquals(16, future.get());
     assertEquals("Result is 16\n", out.toString());
+  }
+  
+  @Test public void compileSomething() {
+    Map<String, Object> address = new HashMap<>();
+    address.put("city",    "London");
+    address.put("country", "UK");
+    Map personRecord = new HashMap<>();
+    personRecord.put("name",    "Alice Smith");
+    personRecord.put("address", address);
+    Map globals = Collections.singletonMap("record", personRecord);
+    JactlContext ctx = JactlContext.create().async(false).debug(0).build();
+    assertEquals("Alice Smith - London, UK", Compiler.compileScript(
+      "record.name + ' - ' + record.address.city + ', ' + record.address.country",
+      ctx, globals).eval(globals));
+  }
+
+  @Test public void compileSomething2() {
+    JactlContext ctx = JactlContext.create().async(false).debug(0).build();
+    Compiler.compileScript(
+      "var multiplier = { factor -> { x -> x * factor } };"
+      + "var twice = multiplier(2);"
+      + "var triple = multiplier(3);"
+      + "for (int i = 0; i < 100; i++) { triple(twice(value)) }",
+      ctx, Collections.singletonMap("value", 7));
+  }
+  
+  @Test public void compileStuff() {
+    Map bindings = new HashMap();
+    bindings.put("value", 7);
+    JactlContext ctx = JactlContext.create().debug(0).async(false).build();
+    JactlScript script = Compiler.compileScript(
+      "var multiplier = { factor -> { x -> x * factor } };"
+      + "var twice = multiplier(2);"
+      + "var triple = multiplier(3);"
+      + "triple(twice(value))",
+      ctx, bindings);
+  }
+
+  @Test public void compileStuff2() {
+    Map bindings = new HashMap();
+    bindings.put("value", 7);
+    JactlContext ctx = JactlContext.create().debug(0).async(false).build();
+    JactlScript script = Compiler.compileScript("class X { def f(int x, int y, int z = 3) { x + y + z } }; new X().f(x:1,y:2)", ctx, bindings);
+    assertEquals(6, script.eval(bindings));
   }
 }
